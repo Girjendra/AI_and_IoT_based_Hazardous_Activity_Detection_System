@@ -1,0 +1,2 @@
+# Install this local Ultralytics source package and its required dependencies
+-e .
