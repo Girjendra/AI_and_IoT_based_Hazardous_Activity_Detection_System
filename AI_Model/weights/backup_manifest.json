@@ -1,0 +1,615 @@
+{
+  "project": "AI and IoT Based Hazardous Activity Detection System",
+  "model": "YOLOv8s",
+  "ultralytics_version": "8.4.184",
+  "dataset": "industrial-safety-dataset",
+  "training_epochs_completed": 100,
+  "checkpoint_type": "full_training_resume",
+  "last_checkpoint": "yolov8s_last_resume.pt",
+  "last_sha256": "d8b71b88e55765fc444928d57b42f86e86867a52fda2b3300589dbd0c327b7e4",
+  "best_checkpoint": "yolov8s_best_resume.pt",
+  "best_sha256": "d8b71b88e55765fc444928d57b42f86e86867a52fda2b3300589dbd0c327b7e4",
+  "epochs": {
+    "1": {
+      "filename": "yolov8s_epoch_001_resume.pt",
+      "sha256": "732265c72fd53d16077e23d27a2382209ae570bfbc44f4721ae9b5a4ff9fb58c",
+      "size_bytes": 67126149,
+      "timestamp_utc": "2026-11-08T07:34:09.467007+00:00"
+    },
+    "2": {
+      "filename": "yolov8s_epoch_002_resume.pt",
+      "sha256": "65167127fa4a3bc77edac22cbc94c2f4f0908c6a15dbfe7639f7754e716b21eb",
+      "size_bytes": 67126341,
+      "timestamp_utc": "2026-11-08T07:47:50.489563+00:00"
+    },
+    "3": {
+      "filename": "yolov8s_epoch_003_resume.pt",
+      "sha256": "275ec0611d8dad928c29816fa53fa4b0d48d077ba08f9000fcac0d18a61c5bf0",
+      "size_bytes": 67126469,
+      "timestamp_utc": "2026-11-08T08:01:02.211265+00:00"
+    },
+    "4": {
+      "filename": "yolov8s_epoch_004_resume.pt",
+      "sha256": "efb1cb848bf60b8254d71980d4b4851f501c49ffe8a7faa8572d068763e9d099",
+      "size_bytes": 67126661,
+      "timestamp_utc": "2026-11-08T08:14:04.988970+00:00"
+    },
+    "5": {
+      "filename": "yolov8s_epoch_005_resume.pt",
+      "sha256": "b7438e84fc8acea5bfa6fd6e5c810f959a468f05dfc755a11bd6ba3be52baae7",
+      "size_bytes": 67126853,
+      "timestamp_utc": "2026-11-08T08:27:11.718907+00:00"
+    },
+    "6": {
+      "filename": "yolov8s_epoch_006_resume.pt",
+      "sha256": "fa274005700fd34fa03598a955f4b839e364d886259efbffc89e7a159aefd170",
+      "size_bytes": 67126981,
+      "timestamp_utc": "2026-11-08T08:40:07.144215+00:00"
+    },
+    "7": {
+      "filename": "yolov8s_epoch_007_resume.pt",
+      "sha256": "2891322c8faf945e03ae179adee6dfc7729212b7946afa3fe349cfc8b374ef6b",
+      "size_bytes": 67127429,
+      "timestamp_utc": "2026-11-08T09:57:07.410555+00:00"
+    },
+    "8": {
+      "filename": "yolov8s_epoch_008_resume.pt",
+      "sha256": "d7e1d872d22733ca0cc71a0abb77891d6f80f77247d1a9ef4f813e3b0063f1a7",
+      "size_bytes": 67127173,
+      "timestamp_utc": "2026-11-08T15:06:33.349209+00:00"
+    },
+    "9": {
+      "filename": "yolov8s_epoch_009_resume.pt",
+      "sha256": "dba3eecd6efaf854edb64b7a7c581353279e1c6795c5e3036418de0b6ff9ff79",
+      "size_bytes": 67127365,
+      "timestamp_utc": "2026-11-08T15:20:08.433091+00:00"
+    },
+    "10": {
+      "filename": "yolov8s_epoch_010_resume.pt",
+      "sha256": "a8df554082b317349817bf9bf894d0da46447a1dd2dd90d1e9ca42edbcd80db8",
+      "size_bytes": 67127493,
+      "timestamp_utc": "2026-11-08T15:33:45.462298+00:00"
+    },
+    "11": {
+      "filename": "yolov8s_epoch_011_resume.pt",
+      "sha256": "f388f587c3467c31fe7188674dbbe71e36bcab08204799121f8d7cdec298b39e",
+      "size_bytes": 67127685,
+      "timestamp_utc": "2026-11-08T15:47:23.853715+00:00"
+    },
+    "12": {
+      "filename": "yolov8s_epoch_012_resume.pt",
+      "sha256": "423ab1243f76701c3a68d31897463fec4afc87ee53e12ca1646a9d278b9b96d6",
+      "size_bytes": 67127877,
+      "timestamp_utc": "2026-11-08T16:01:03.962518+00:00"
+    },
+    "13": {
+      "filename": "yolov8s_epoch_013_resume.pt",
+      "sha256": "d8d0001a16fc8137c9fd8edc9ec9f60ff27b83c06d6a921073fc4caf4c01da14",
+      "size_bytes": 67128005,
+      "timestamp_utc": "2026-11-08T16:14:47.501706+00:00"
+    },
+    "14": {
+      "filename": "yolov8s_epoch_014_resume.pt",
+      "sha256": "349ae8fb58588b013cbab52d580c7e47372bbe4b25b72456087d6ee5558514f6",
+      "size_bytes": 67128197,
+      "timestamp_utc": "2026-11-08T16:28:29.880120+00:00"
+    },
+    "15": {
+      "filename": "yolov8s_epoch_015_resume.pt",
+      "sha256": "32dcff82c746bcc2efdac26a0e927928ebe6d79b4807dd0ef09340d3cca5f19b",
+      "size_bytes": 67128389,
+      "timestamp_utc": "2026-11-08T16:42:18.849894+00:00"
+    },
+    "16": {
+      "filename": "yolov8s_epoch_016_resume.pt",
+      "sha256": "92aafe0673d7ee393df29fececd4e1d6168643260d9a8f17e10cd0c90fdaac71",
+      "size_bytes": 67128581,
+      "timestamp_utc": "2026-11-08T16:56:08.189450+00:00"
+    },
+    "17": {
+      "filename": "yolov8s_epoch_017_resume.pt",
+      "sha256": "11ba4bb58e3f02639ce31b04a2a3c77d23af063ef708faf340925d28d18e6e1e",
+      "size_bytes": 67128709,
+      "timestamp_utc": "2026-11-08T17:09:55.938130+00:00"
+    },
+    "18": {
+      "filename": "yolov8s_epoch_018_resume.pt",
+      "sha256": "f213edf6d1fde453eba5795bb14295bc4e92ad301561d007a9874cf85415f9a2",
+      "size_bytes": 67127173,
+      "timestamp_utc": "2026-11-08T18:23:04.917554+00:00"
+    },
+    "19": {
+      "filename": "yolov8s_epoch_019_resume.pt",
+      "sha256": "930af90182ea6beb6b205ec77687563b3c48aef347401acec4e880b8d6b41610",
+      "size_bytes": 67127365,
+      "timestamp_utc": "2026-11-08T18:38:25.315925+00:00"
+    },
+    "20": {
+      "filename": "yolov8s_epoch_020_resume.pt",
+      "sha256": "ca8fd801213b54c3baf921a3f8f7d3990f256af24294800f5f2b00139efed2bc",
+      "size_bytes": 67127493,
+      "timestamp_utc": "2026-11-08T18:53:48.459788+00:00"
+    },
+    "21": {
+      "filename": "yolov8s_epoch_021_resume.pt",
+      "sha256": "c9ac35cfe8e3ad3591b909273be2e5aa697f3d18f043c8885cfe107f27210408",
+      "size_bytes": 67127685,
+      "timestamp_utc": "2026-11-08T19:09:19.236839+00:00"
+    },
+    "22": {
+      "filename": "yolov8s_epoch_022_resume.pt",
+      "sha256": "e38df7f565572f08e72876ff286ad8ae9f0957edbb18c75ba81e7f68b5207633",
+      "size_bytes": 67127877,
+      "timestamp_utc": "2026-11-08T19:24:57.770208+00:00"
+    },
+    "23": {
+      "filename": "yolov8s_epoch_023_resume.pt",
+      "sha256": "ad9d35e3b9d12ed17c246f37d175ce257de35ebe20320dcbcdbcecb4cfae5a91",
+      "size_bytes": 67128005,
+      "timestamp_utc": "2026-11-08T19:40:34.991611+00:00"
+    },
+    "24": {
+      "filename": "yolov8s_epoch_024_resume.pt",
+      "sha256": "46f1d8ed1b77b6c3d37d15197ec0f1a49a7810afbe4147d3e107e08ff508257f",
+      "size_bytes": 67128197,
+      "timestamp_utc": "2026-11-08T19:56:10.185991+00:00"
+    },
+    "25": {
+      "filename": "yolov8s_epoch_025_resume.pt",
+      "sha256": "45b51e43b4bcd6407cd2a3d3906e74bf2358f390a7ba9d27a750e884c750bce7",
+      "size_bytes": 67128389,
+      "timestamp_utc": "2026-11-08T20:11:58.664500+00:00"
+    },
+    "26": {
+      "filename": "yolov8s_epoch_026_resume.pt",
+      "sha256": "34b7c6515f018472380a4e88aa7463f757321c68d5d3ca10a18bc6246c7539f5",
+      "size_bytes": 67128581,
+      "timestamp_utc": "2026-11-08T20:27:57.947873+00:00"
+    },
+    "27": {
+      "filename": "yolov8s_epoch_027_resume.pt",
+      "sha256": "aecdda761d71c683f3e909e0982eb5974866a66e8459db72c02772e9675ee89e",
+      "size_bytes": 67128709,
+      "timestamp_utc": "2026-11-08T20:43:59.719340+00:00"
+    },
+    "28": {
+      "filename": "yolov8s_epoch_028_resume.pt",
+      "sha256": "47ce296cf2c885f5b26a600bbfe009e86fa5c34ebc731979e9fece8cb4fed016",
+      "size_bytes": 67128901,
+      "timestamp_utc": "2026-11-08T21:00:03.209679+00:00"
+    },
+    "29": {
+      "filename": "yolov8s_epoch_029_resume.pt",
+      "sha256": "168359e52a37741657b554e68c58341ac92e075bb55a8c9fd781590e041afc03",
+      "size_bytes": 67129093,
+      "timestamp_utc": "2026-11-08T21:16:16.169174+00:00"
+    },
+    "30": {
+      "filename": "yolov8s_epoch_030_resume.pt",
+      "sha256": "9fe505b07b6944de3926a266d9d833c39c25a23ce27c96bf88c960ce612e9711",
+      "size_bytes": 67129221,
+      "timestamp_utc": "2026-11-08T21:32:43.277371+00:00"
+    },
+    "31": {
+      "filename": "yolov8s_epoch_031_resume.pt",
+      "sha256": "89003e5bedbea4340523856b8521f6ff8d84b1a9bb78d3b6414af7f195587001",
+      "size_bytes": 67129413,
+      "timestamp_utc": "2026-11-08T21:49:11.536138+00:00"
+    },
+    "32": {
+      "filename": "yolov8s_epoch_032_resume.pt",
+      "sha256": "181f94a931810e8f66554c4fa366296a5dc502cdbcf5a01d2725631d0988b9dc",
+      "size_bytes": 67127173,
+      "timestamp_utc": "2026-11-09T05:03:03+00:00"
+    },
+    "33": {
+      "filename": "yolov8s_epoch_033_resume.pt",
+      "sha256": "2cfd597da297fd9358af1b135ddb5ba9f2282d682dc3e3342ad8953102555a19",
+      "size_bytes": 67127365,
+      "timestamp_utc": "2026-11-09T05:32:23+00:00"
+    },
+    "34": {
+      "filename": "yolov8s_epoch_034_resume.pt",
+      "sha256": "4a362f8ece1da1fc44ba7e1afecc78890009a0847e4958e4472e038a8afd5b90",
+      "size_bytes": 67127493,
+      "timestamp_utc": "2026-11-09T05:46:46+00:00"
+    },
+    "35": {
+      "filename": "yolov8s_epoch_035_resume.pt",
+      "sha256": "9e6b16b350b04f40d8150f001ab10780518eda949baac309d7497a582a5462dc",
+      "size_bytes": 67127685,
+      "timestamp_utc": "2026-11-09T06:01:11+00:00"
+    },
+    "36": {
+      "filename": "yolov8s_epoch_036_resume.pt",
+      "sha256": "9caecf8d1f812888170ee19c7b04084f84264d6b40ef1cad089007d710e3b95e",
+      "size_bytes": 67127877,
+      "timestamp_utc": "2026-11-09T06:15:39+00:00"
+    },
+    "37": {
+      "filename": "yolov8s_epoch_037_resume.pt",
+      "sha256": "80505d0998b6b34243f152a228ab1fdafede3db7a6107c24a1c2b40b6c5a10bc",
+      "size_bytes": 67128005,
+      "timestamp_utc": "2026-11-09T06:30:11+00:00"
+    },
+    "38": {
+      "filename": "yolov8s_epoch_038_resume.pt",
+      "sha256": "c483838cba4bd28fd53b22f65f4bd3d02badc4bd6f94517a7cdd7384c025da69",
+      "size_bytes": 67128197,
+      "timestamp_utc": "2026-11-09T06:44:42+00:00"
+    },
+    "39": {
+      "filename": "yolov8s_epoch_039_resume.pt",
+      "sha256": "a305c6f5dd67fbde34b86d4a3cdc432eea6085ec077df3edfc05d12b66ac1a9a",
+      "size_bytes": 67128389,
+      "timestamp_utc": "2026-11-09T06:59:14+00:00"
+    },
+    "40": {
+      "filename": "yolov8s_epoch_040_resume.pt",
+      "sha256": "fe7d1ce4d4458962039ec843a9368ad33df8261fbf080ce0c3fc32272332ccaa",
+      "size_bytes": 67128581,
+      "timestamp_utc": "2026-11-09T07:13:47+00:00"
+    },
+    "41": {
+      "filename": "yolov8s_epoch_041_resume.pt",
+      "sha256": "f359cfc3a8a6c267f0d95c82819acee0f84b15891d04fc17c88841bad4123e31",
+      "size_bytes": 67128709,
+      "timestamp_utc": "2026-11-09T07:28:26+00:00"
+    },
+    "42": {
+      "filename": "yolov8s_epoch_042_resume.pt",
+      "sha256": "3bab80e12ebb9a722c462b00f7e6c7a5a20c94ca84f00280eae838e59560b824",
+      "size_bytes": 67128901,
+      "timestamp_utc": "2026-11-09T07:43:05+00:00"
+    },
+    "43": {
+      "filename": "yolov8s_epoch_043_resume.pt",
+      "sha256": "dbead751eca89c23f94dbcbadbc6fc4889a3b578d7a34565c0d5a19a69cf1a4b",
+      "size_bytes": 67129093,
+      "timestamp_utc": "2026-11-09T07:57:40+00:00"
+    },
+    "44": {
+      "filename": "yolov8s_epoch_044_resume.pt",
+      "sha256": "ad3d3d616b0b19b52a801fe753fbc7fff3bf6e4f8bcd97c69fba918b91975265",
+      "size_bytes": 67129221,
+      "timestamp_utc": "2026-11-09T08:12:20+00:00"
+    },
+    "45": {
+      "filename": "yolov8s_epoch_045_resume.pt",
+      "sha256": "4d35a8b40107fe080e093dda53c97f4a0a730abd6e7f7017bc4d55cb84ef4c9e",
+      "size_bytes": 67129413,
+      "timestamp_utc": "2026-11-09T08:27:00+00:00"
+    },
+    "46": {
+      "filename": "yolov8s_epoch_046_resume.pt",
+      "sha256": "882a88c58a3a2af4c9448bb1f6537204764fcd870dc1da45d1f833d003bee989",
+      "size_bytes": 67129605,
+      "timestamp_utc": "2026-11-09T08:41:40+00:00"
+    },
+    "47": {
+      "filename": "yolov8s_epoch_047_resume.pt",
+      "sha256": "4f131cd9e17f4bff39aeff433037063aef407692946df00361d8192f4ce253a3",
+      "size_bytes": 67129733,
+      "timestamp_utc": "2026-11-09T08:56:18+00:00"
+    },
+    "48": {
+      "filename": "yolov8s_epoch_048_resume.pt",
+      "sha256": "2a23d2119c76a2cc34648a303b501ed025c9012fe8b1173035db241e8466120d",
+      "size_bytes": 67129925,
+      "timestamp_utc": "2026-11-09T09:11:00+00:00"
+    },
+    "49": {
+      "filename": "yolov8s_epoch_049_resume.pt",
+      "sha256": "70153ce6eac7b6e44de748377d9ffa03ffb8e76554d12179dd433e1396f021ff",
+      "size_bytes": 67130117,
+      "timestamp_utc": "2026-11-09T09:25:44+00:00"
+    },
+    "50": {
+      "filename": "yolov8s_epoch_050_resume.pt",
+      "sha256": "73b474aaeaf39d3165f1c28ce6d873e58fa46430581c20311a83d3d00022dc58",
+      "size_bytes": 67130309,
+      "timestamp_utc": "2026-11-09T09:40:32+00:00"
+    },
+    "51": {
+      "filename": "yolov8s_epoch_051_resume.pt",
+      "sha256": "4208e7323a1707b9b65cc1293294bc862356d2465115330f84b79f3fb7c4e3b9",
+      "size_bytes": 67130437,
+      "timestamp_utc": "2026-11-09T09:55:20+00:00"
+    },
+    "52": {
+      "filename": "yolov8s_epoch_052_resume.pt",
+      "sha256": "ea409be913f5fc3240606504ae10be02be8be2da8332b8cda4060b365c813510",
+      "size_bytes": 67130629,
+      "timestamp_utc": "2026-11-09T10:10:04+00:00"
+    },
+    "53": {
+      "filename": "yolov8s_epoch_053_resume.pt",
+      "sha256": "d15e95f951b5a929e98bc0b0aca26c2d6fec159e9999be73256bf5623cf04b51",
+      "size_bytes": 67130821,
+      "timestamp_utc": "2026-11-09T10:24:52+00:00"
+    },
+    "54": {
+      "filename": "yolov8s_epoch_054_resume.pt",
+      "sha256": "ba34118464fb2671e9c338d1c4e37d4d9e26ebfc248b1c60b6d51d4adf8fca0b",
+      "size_bytes": 67130949,
+      "timestamp_utc": "2026-11-09T10:39:43+00:00"
+    },
+    "55": {
+      "filename": "yolov8s_epoch_055_resume.pt",
+      "sha256": "38a54d33a307eeec316dc10a224ea3c15d41aa06281aad3aec0329cec44bad8f",
+      "size_bytes": 67131141,
+      "timestamp_utc": "2026-11-09T10:54:34+00:00"
+    },
+    "56": {
+      "filename": "yolov8s_epoch_056_resume.pt",
+      "sha256": "a891162580349193a44f38f5906fbe13303a10bef2d89a6ab2e58286acd9d934",
+      "size_bytes": 67131333,
+      "timestamp_utc": "2026-11-09T11:09:32+00:00"
+    },
+    "57": {
+      "filename": "yolov8s_epoch_057_resume.pt",
+      "sha256": "c21baef25a9f60512b7c89c23889d435aac8dcde4a87594e90bc7463530f6b00",
+      "size_bytes": 67131461,
+      "timestamp_utc": "2026-11-09T11:24:24+00:00"
+    },
+    "58": {
+      "filename": "yolov8s_epoch_058_resume.pt",
+      "sha256": "2d18f14af030f76adf933247fd7e57419deff05bf7a1e474b023c39435590ca8",
+      "size_bytes": 67131653,
+      "timestamp_utc": "2026-11-09T11:39:22+00:00"
+    },
+    "59": {
+      "filename": "yolov8s_epoch_059_resume.pt",
+      "sha256": "201c79507f641b8cdf0b97c8ea4f2d028a95cac3b8c6213a75e331b644aea3e2",
+      "size_bytes": 67131845,
+      "timestamp_utc": "2026-11-09T11:54:30+00:00"
+    },
+    "60": {
+      "filename": "yolov8s_epoch_060_resume.pt",
+      "sha256": "5a5b241575faf29c468a09cd55969518ea5afa498afc8596966546ff605442e9",
+      "size_bytes": 67132037,
+      "timestamp_utc": "2026-11-09T12:09:30+00:00"
+    },
+    "61": {
+      "filename": "yolov8s_epoch_061_resume.pt",
+      "sha256": "efc35bd7b2adc97dde7565abf9a80c73324511cddb274990eb17d48f5baa43b5",
+      "size_bytes": 67132165,
+      "timestamp_utc": "2026-11-09T12:24:35+00:00"
+    },
+    "62": {
+      "filename": "yolov8s_epoch_062_resume.pt",
+      "sha256": "8e16e393b7e13fcacd92507e6d094a770db2af7dd9d9d6534e3c1c17cb78f612",
+      "size_bytes": 67132357,
+      "timestamp_utc": "2026-11-09T12:39:37+00:00"
+    },
+    "63": {
+      "filename": "yolov8s_epoch_063_resume.pt",
+      "sha256": "d335d0beea2cc01b85391c4eabcc0791d2dbfbe7e32f99ffd3a1433289a55694",
+      "size_bytes": 67132549,
+      "timestamp_utc": "2026-11-09T12:54:39+00:00"
+    },
+    "64": {
+      "filename": "yolov8s_epoch_064_resume.pt",
+      "sha256": "f4b6461afe96e548b322d21bbb3178eda9a5d9a810c60a41a5e3cc1be8728c42",
+      "size_bytes": 67132677,
+      "timestamp_utc": "2026-11-09T13:09:44+00:00"
+    },
+    "65": {
+      "filename": "yolov8s_epoch_065_resume.pt",
+      "sha256": "1b131c23394878a37a407e428f3ef2424ccfcedfc5905a250a181ee2e6ca833e",
+      "size_bytes": 67132869,
+      "timestamp_utc": "2026-11-09T13:24:53+00:00"
+    },
+    "66": {
+      "filename": "yolov8s_epoch_066_resume.pt",
+      "sha256": "4c9732ec7dab3f98cb5c87a62cd327edc216e300369dec621da1e0f9ac2c8c6c",
+      "size_bytes": 67133061,
+      "timestamp_utc": "2026-11-09T13:39:59+00:00"
+    },
+    "67": {
+      "filename": "yolov8s_epoch_067_resume.pt",
+      "sha256": "8b3fae18aae7801bbb2434fb5aa40fafd533e9124253dc750c278d7b15197784",
+      "size_bytes": 67133189,
+      "timestamp_utc": "2026-11-09T13:55:12+00:00"
+    },
+    "68": {
+      "filename": "yolov8s_epoch_068_resume.pt",
+      "sha256": "20218ce4a3bc25af60a9d5e1570251efc4b4c46c6f20a0530e92535438f15e4b",
+      "size_bytes": 67133381,
+      "timestamp_utc": "2026-11-09T14:10:34+00:00"
+    },
+    "69": {
+      "filename": "yolov8s_epoch_069_resume.pt",
+      "sha256": "f02dd37c379498d090e1104d7182573598527bcfd94380ae57afa59ba903c18c",
+      "size_bytes": 67133573,
+      "timestamp_utc": "2026-11-09T14:26:01+00:00"
+    },
+    "70": {
+      "filename": "yolov8s_epoch_070_resume.pt",
+      "sha256": "034445a079a2438b6c1066c39b5fbd79d2a14dc9bc66b73883835973d62c186a",
+      "size_bytes": 67133765,
+      "timestamp_utc": "2026-11-09T14:41:32+00:00"
+    },
+    "71": {
+      "filename": "yolov8s_epoch_071_resume.pt",
+      "sha256": "27fa94db70ac39dc2c36e989ce8a3acf32b70d3a2e2d90d4fc07a6f0d1fe05a5",
+      "size_bytes": 67133893,
+      "timestamp_utc": "2026-11-09T14:57:11+00:00"
+    },
+    "72": {
+      "filename": "yolov8s_epoch_072_resume.pt",
+      "sha256": "a29aadb760fa514a07e0fcd1bad111f30c5810958ef1899b132ec55a1c0e4520",
+      "size_bytes": 67134085,
+      "timestamp_utc": "2026-11-09T15:12:48+00:00"
+    },
+    "73": {
+      "filename": "yolov8s_epoch_073_resume.pt",
+      "sha256": "1018b7d17881a1b8fa6004a32e6c14bac4b0bfa9bf373d3273b3855cb4c127d4",
+      "size_bytes": 67134277,
+      "timestamp_utc": "2026-11-09T15:28:28+00:00"
+    },
+    "74": {
+      "filename": "yolov8s_epoch_074_resume.pt",
+      "sha256": "2ec5ca84847928c9dd41a904714daafef3bd56d47b969087e5d0e8449b403c18",
+      "size_bytes": 67134405,
+      "timestamp_utc": "2026-11-09T15:44:05+00:00"
+    },
+    "75": {
+      "filename": "yolov8s_epoch_075_resume.pt",
+      "sha256": "02df92922170e5b2dc2e5f63290b918240bddc50e7953d0c3a4e39a9b78af2e8",
+      "size_bytes": 67134597,
+      "timestamp_utc": "2026-11-09T15:59:44+00:00"
+    },
+    "76": {
+      "filename": "yolov8s_epoch_076_resume.pt",
+      "sha256": "43013c8c5005ccf541d79282551805cbd2a14988f1a5282f93d3820912f80080",
+      "size_bytes": 67134789,
+      "timestamp_utc": "2026-11-09T16:15:24+00:00"
+    },
+    "77": {
+      "filename": "yolov8s_epoch_077_resume.pt",
+      "sha256": "156340fbff83eaba12338472a7b583aec6fcf5ea9d31bace7e8e3987f598be19",
+      "size_bytes": 67127045,
+      "timestamp_utc": "2026-11-09T20:10:28.822935+00:00"
+    },
+    "78": {
+      "filename": "yolov8s_epoch_078_resume.pt",
+      "sha256": "dcc037b833dd9438229c40eb9db600e6be96766d4d68028092116de9e2891c40",
+      "size_bytes": 67127237,
+      "timestamp_utc": "2026-11-09T20:29:35.525781+00:00"
+    },
+    "79": {
+      "filename": "yolov8s_epoch_079_resume.pt",
+      "sha256": "b72fefd5190fa2ab2efb4ceb78c9366853dd76e8a64f2a090048b833d9bb504b",
+      "size_bytes": 67127429,
+      "timestamp_utc": "2026-11-09T20:44:16.799697+00:00"
+    },
+    "80": {
+      "filename": "yolov8s_epoch_080_resume.pt",
+      "sha256": "2d03ca24b6ffecfc9e0b0fbe3dd804d1d52b5df23ba3fb04f8948519e0add35c",
+      "size_bytes": 67127621,
+      "timestamp_utc": "2026-11-09T20:58:53.241649+00:00"
+    },
+    "81": {
+      "filename": "yolov8s_epoch_081_resume.pt",
+      "sha256": "e29fe7e0fadcf60eef76ce3c432bede8f149a4e99a539df6a86b6e5724ddcc2d",
+      "size_bytes": 67127749,
+      "timestamp_utc": "2026-11-09T21:13:36.070279+00:00"
+    },
+    "82": {
+      "filename": "yolov8s_epoch_082_resume.pt",
+      "sha256": "50ccb64858b697480e9fd94a5e3f2791bdbefced2c8813da4dfeb9d71e9cd79e",
+      "size_bytes": 67127941,
+      "timestamp_utc": "2026-11-09T21:28:16.597248+00:00"
+    },
+    "83": {
+      "filename": "yolov8s_epoch_083_resume.pt",
+      "sha256": "f6f151345023217c1aac9158227a9c08758eba3f642ecf18338f33c23e1d5192",
+      "size_bytes": 67128133,
+      "timestamp_utc": "2026-11-09T21:42:58.812410+00:00"
+    },
+    "84": {
+      "filename": "yolov8s_epoch_084_resume.pt",
+      "sha256": "cb9dcbddc9b1d1200f2f45859471c68128818058c77a258f064189c0cbd87d05",
+      "size_bytes": 67128261,
+      "timestamp_utc": "2026-11-09T21:57:41.411593+00:00"
+    },
+    "85": {
+      "filename": "yolov8s_epoch_085_resume.pt",
+      "sha256": "2dd82f2aee06e98fc493741ce62a48f5e463420556b0b042eb164277ff3d5f07",
+      "size_bytes": 67128453,
+      "timestamp_utc": "2026-11-09T22:12:26.313122+00:00"
+    },
+    "86": {
+      "filename": "yolov8s_epoch_086_resume.pt",
+      "sha256": "c730bdfe1dbf8b06247260fefabf4165eba77d595048e8e3a52a1cff1592a24d",
+      "size_bytes": 67128645,
+      "timestamp_utc": "2026-11-09T22:27:12.817354+00:00"
+    },
+    "87": {
+      "filename": "yolov8s_epoch_087_resume.pt",
+      "sha256": "44d0672513b53dfd904eea1af90907753b962bc2df9293233520372d66e818fb",
+      "size_bytes": 67128773,
+      "timestamp_utc": "2026-11-09T22:41:58.679014+00:00"
+    },
+    "88": {
+      "filename": "yolov8s_epoch_088_resume.pt",
+      "sha256": "6c178b09affc4e2af51fc34da64218296c7028280fc6abf943da6d10a1ab61a3",
+      "size_bytes": 67128965,
+      "timestamp_utc": "2026-11-09T22:56:49.311348+00:00"
+    },
+    "89": {
+      "filename": "yolov8s_epoch_089_resume.pt",
+      "sha256": "162917aeddfe04b082df00e5b6a6a10bfb9bfd68374e8779e4f8094e3be4137b",
+      "size_bytes": 67129157,
+      "timestamp_utc": "2026-11-09T23:11:38.507409+00:00"
+    },
+    "90": {
+      "filename": "yolov8s_epoch_090_resume.pt",
+      "sha256": "015c847c2396dad7fcea696e4edc3f0da37b8e00aacd32e372abcac1d73b7987",
+      "size_bytes": 67129349,
+      "timestamp_utc": "2026-11-09T23:26:27.309787+00:00"
+    },
+    "91": {
+      "filename": "yolov8s_epoch_091_resume.pt",
+      "sha256": "d0bfa200c0c49d4c24ce40c0b6e9ad89336c90b1883f6c1f486142938970cca7",
+      "size_bytes": 67129477,
+      "timestamp_utc": "2026-11-09T23:41:11.019750+00:00"
+    },
+    "92": {
+      "filename": "yolov8s_epoch_092_resume.pt",
+      "sha256": "17fe9eaf3d1c827861be6d407f4ee810bb8924dc4c169bced25757312d5e1b90",
+      "size_bytes": 67129669,
+      "timestamp_utc": "2026-11-09T23:55:58.700573+00:00"
+    },
+    "93": {
+      "filename": "yolov8s_epoch_093_resume.pt",
+      "sha256": "be194941f41542a77ae362b797251c7fed120347f1ea293fab00dc806283ab1e",
+      "size_bytes": 67129861,
+      "timestamp_utc": "2026-11-10T00:10:52.630297+00:00"
+    },
+    "94": {
+      "filename": "yolov8s_epoch_094_resume.pt",
+      "sha256": "5ffc0596e90729601d961f2de3400e5478c4ad082622fb4f658fa3c3c0fb5eb4",
+      "size_bytes": 67129989,
+      "timestamp_utc": "2026-11-10T00:25:49.836277+00:00"
+    },
+    "95": {
+      "filename": "yolov8s_epoch_095_resume.pt",
+      "sha256": "4a702d3d51af1bc2e9a85bcf4cc342bc79350ef1c2b5411ef695c27b6a7ccfed",
+      "size_bytes": 67130181,
+      "timestamp_utc": "2026-11-10T00:40:46.507156+00:00"
+    },
+    "96": {
+      "filename": "yolov8s_epoch_096_resume.pt",
+      "sha256": "62c7b38e2941ad71015ff2908e5aa331a4d0f43a29fcd4ecf713c4ef0ed6bdc0",
+      "size_bytes": 67130373,
+      "timestamp_utc": "2026-11-10T00:55:41.024421+00:00"
+    },
+    "97": {
+      "filename": "yolov8s_epoch_097_resume.pt",
+      "sha256": "8426c946afd22d7422df70206d87362a1707eba78fb7eb6086b4fec989261dae",
+      "size_bytes": 67130565,
+      "timestamp_utc": "2026-11-10T01:10:30.439643+00:00"
+    },
+    "98": {
+      "filename": "yolov8s_epoch_098_resume.pt",
+      "sha256": "addf8ca02f483e24aba035157bbbcf9254cd05e5b62b02b0613665e63c99d419",
+      "size_bytes": 67130693,
+      "timestamp_utc": "2026-11-10T01:25:27.332399+00:00"
+    },
+    "99": {
+      "filename": "yolov8s_epoch_099_resume.pt",
+      "sha256": "ccead17c1aa847c29a7f96c0bc421483b9cbd9cab363205f518f38d99d946b00",
+      "size_bytes": 67130885,
+      "timestamp_utc": "2026-11-10T01:40:26.401793+00:00"
+    },
+    "100": {
+      "filename": "yolov8s_epoch_100_resume.pt",
+      "sha256": "d8b71b88e55765fc444928d57b42f86e86867a52fda2b3300589dbd0c327b7e4",
+      "size_bytes": 67131077,
+      "timestamp_utc": "2026-11-10T01:55:26.317071+00:00"
+    }
+  },
+  "updated_utc": "2026-11-10T01:55:26.104071+00:00"
+}
