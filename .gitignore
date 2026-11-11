@@ -12,6 +12,9 @@ __pycache__/
 # Dataset files - keep locally, do not push
 Datasets/
 
+# Generated static-image inference outputs
+AI_Model/inference/outputs/
+
 # IDE
 .vscode/
 
