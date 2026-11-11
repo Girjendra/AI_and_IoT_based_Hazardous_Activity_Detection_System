@@ -9,12 +9,8 @@ __pycache__/
 # Jupyter
 .ipynb_checkpoints/
 
-# YOLO training outputs
-runs/
-*.pt
-
-# Dataset files
-datasets/
+# Dataset files - keep locally, do not push
+Datasets/
 
 # IDE
 .vscode/
@@ -25,3 +21,7 @@ datasets/
 # OS files
 .DS_Store
 Thumbs.db
+
+Documentation/
+Other_docs/
+Our_Try/
