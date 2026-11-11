@@ -1,0 +1,37 @@
+image_path,ground_truth_classes
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/frame2310_jpg.rf.746501b4b6da173c8723add504486d14.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No4680_video_2_jpg.rf.b1bdb7fb36a271f15fc51c41ff96b487.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/001565_jpg.rf.ee6d4c9639a1d779918f4760ec9dbf96.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-2985-_jpg.rf.ebcc8d0e583fdab9b02257e3cddf1f17.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/005512_jpg.rf.efbdca8d633db4cd18e79982b848ca3b.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No4002_video_16_jpg.rf.02f36da83cbe873b4061ec4d2fa6c7b3.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/installing-laminate-flooring-worker-lining-boards-to-each-other-62350103_jpg.rf.4b1f1be914b214e45b1728eb46b97ebb.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No13432_video_18_jpg.rf.bb6fb5d8ad537a88ca62a045b96494db.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/frame2204_jpg.rf.86fbb66884e0aaea14985482c312a2c7.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-2735-_jpg.rf.56253628474ea42b8a6d0e89c591d66a.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/frame44_jpg.rf.4e7ba9816946ddf1b9c188c0c568e869.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No7680_video_2_jpg.rf.31b5fd7be227c63d554d39af688b9340.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/image1304_jpg.rf.3a49951eda6a689c3f844babae5d8985.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/youtube-74_jpg.rf.1b9617b39f23d5fdfa16f4f3a9f1625d.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/-1336-_png_jpg.rf.e4495fb98826ec9b4bb303d41e789c45.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-7113-_jpg.rf.da1f25b1bf4ec0bfd4947670ac4058b4.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/image1305_jpg.rf.c4dbf5d9edd1bf740346cc73012d5ce1.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/youtube-5_jpg.rf.e8fdb41bc13eb4224a7376b951f944d5.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/68-2-_jpg.rf.4bcedad95059f5a5dde6746477d02d4c.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No4623_video_6_jpg.rf.aba74283dffbbc296c4a1b35ce65ac36.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/001120_jpg.rf.85fcb8a77e84e1a51a7c7b02d260000a.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-4411-_jpg.rf.b5cac1bf70a0006a1ed90f1c1f4cae20.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/002098_jpg.rf.e7aae0d625c379895c72aa147bcc03c7.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No7320_video_2_jpg.rf.ac99ebcd0511db5c080918e489e38a7c.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/image899_jpg.rf.33e806c9e65ff983a207aa5f181a60cc.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No2146_video_15_jpg.rf.7d10ae62205eea0b512a66a2043ddd73.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/frame2361_jpg.rf.c47d4b77f207c6aab087bfa904af8b76.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-4941-_jpg.rf.ba8276051b96cd1cd531c3b9cc82d2e3.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/-2204-_png_jpg.rf.b6fb3b8c2c4f7a662689b3f04b92d774.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No12528_video_8_jpg.rf.df52397bd2c9b3a8648fc1490f5aa0a9.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/frame2217_jpg.rf.92c5e8be380f92fded96dcde06cbdd2a.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No1914_video_4_jpg.rf.6c0f176cec71694e472a45116ebfcbe3.jpg,Fire; Smoke
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/58-2-_jpg.rf.b513186fe002ee4387f49d7d07a46e1a.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/people-34-_jpg.rf.43a9b13e96d5f5ba3923c69a9dacbebe.jpg,Worker Fall
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/005459_jpg.rf.8b44491bfab42befa0bb7249a3a6e1d0.jpg,Person; No Helmet; No Vest
+/kaggle/input/datasets/girjendra/industrial-safety-dataset/test/images/Frame_No3944_video_12_jpg.rf.e5c44041740e43ba050c265ef690bfed.jpg,Fire; Smoke
