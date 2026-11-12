@@ -64,6 +64,20 @@ class CameraInference:
                 f"Unexpected model class mapping: {self.class_names}; expected {EXPECTED_NAMES}"
             )
 
+    def process_frame(self, frame: Any) -> tuple[Any, list[str], float]:
+        """Run CPU inference on one frame without opening a display window."""
+        inference_started = time.perf_counter()
+        results = self.model.predict(
+            source=frame,
+            conf=self.confidence,
+            device="cpu",
+            verbose=False,
+        )
+        inference_duration = time.perf_counter() - inference_started
+        result = results[0]
+        annotated = result.plot(conf=True, labels=True, boxes=True)
+        return annotated, self._detection_names(result), inference_duration
+
     def run(self) -> dict[str, Any]:
         """Open the camera and display detections until Q or window close."""
         capture = self.cv2.VideoCapture(self.camera_index)
@@ -103,18 +117,8 @@ class CameraInference:
                         f"Camera index {self.camera_index} stopped returning frames."
                     )
 
-                inference_started = time.perf_counter()
-                results = self.model.predict(
-                    source=frame,
-                    conf=self.confidence,
-                    device="cpu",
-                    verbose=False,
-                )
-                inference_duration = time.perf_counter() - inference_started
+                annotated, detections, inference_duration = self.process_frame(frame)
                 total_inference_time += inference_duration
-                result = results[0]
-                annotated = result.plot(conf=True, labels=True, boxes=True)
-                detections = self._detection_names(result)
                 detections_seen.update(detections)
 
                 processed_frames += 1

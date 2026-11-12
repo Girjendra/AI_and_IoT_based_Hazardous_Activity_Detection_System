@@ -3,6 +3,7 @@ from flask_cors import CORS
 
 from .config import BACKEND_HOST, BACKEND_PORT, FRONTEND_ORIGINS
 from .routes import register_routes
+from .routes.camera_routes import camera_service
 
 
 def create_app():
@@ -16,4 +17,7 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(host=BACKEND_HOST, port=BACKEND_PORT, debug=False)
+    try:
+        app.run(host=BACKEND_HOST, port=BACKEND_PORT, debug=False)
+    finally:
+        camera_service.shutdown()
