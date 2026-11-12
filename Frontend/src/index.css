@@ -879,6 +879,11 @@ a {
   background: rgba(244, 182, 93, 0.12);
 }
 
+.connected-badge {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
 .pending-badge i {
   width: 6px;
   height: 6px;
@@ -937,6 +942,28 @@ a {
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.5;
+}
+
+.camera-stream {
+  display: block;
+  width: 100%;
+  min-height: 330px;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.camera-stream.is-loaded {
+  opacity: 1;
+}
+
+.loading-icon {
+  color: var(--accent);
+  animation: monitoring-spin 1s linear infinite;
+}
+
+@keyframes monitoring-spin {
+  to { transform: rotate(360deg); }
 }
 
 .preview-label {

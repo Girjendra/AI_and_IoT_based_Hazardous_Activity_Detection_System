@@ -1,7 +1,17 @@
 import { Activity, Gauge, Radio } from 'lucide-react'
 
-function MonitoringStatus({ cameraIndex, cameraRequested }) {
-  const statusText = cameraRequested ? 'Backend pending' : 'Not connected'
+function MonitoringStatus({ cameraIndex, cameraStatus, backendConnection }) {
+  const backendUnavailable = backendConnection === 'disconnected'
+  const statusText = backendUnavailable
+    ? 'Backend unavailable'
+    : backendConnection === 'loading'
+      ? 'Checking backend'
+      : cameraStatus.running
+        ? 'Connected'
+        : 'Stopped'
+  const resolution = cameraStatus.resolution
+    ? `${cameraStatus.resolution.width} × ${cameraStatus.resolution.height}`
+    : '—'
 
   return (
     <section className="monitoring-panel monitoring-status-panel">
@@ -10,18 +20,23 @@ function MonitoringStatus({ cameraIndex, cameraRequested }) {
           <p className="eyebrow">Connection overview</p>
           <h2>Monitoring status</h2>
         </div>
-        <span className="pending-badge"><i />{statusText}</span>
+        <span className={`pending-badge ${cameraStatus.running && !backendUnavailable ? 'connected-badge' : ''}`}><i />{statusText}</span>
       </div>
       <div className="monitoring-status-grid">
         <div className="monitoring-status-item">
           <Radio size={16} />
           <span>Camera {cameraIndex}</span>
-          <strong>{statusText}</strong>
+          <strong>{backendUnavailable ? 'Last known state' : `Camera ${cameraStatus.camera_index ?? cameraIndex}`}</strong>
+        </div>
+        <div className="monitoring-status-item">
+          <Activity size={16} />
+          <span>Resolution</span>
+          <strong>{resolution}</strong>
         </div>
         <div className="monitoring-status-item">
           <Gauge size={16} />
           <span>Processing FPS</span>
-          <strong>—</strong>
+          <strong>{cameraStatus.processing_fps ? cameraStatus.processing_fps.toFixed(2) : '0.00'}</strong>
         </div>
         <div className="monitoring-status-item">
           <Activity size={16} />
@@ -30,8 +45,9 @@ function MonitoringStatus({ cameraIndex, cameraRequested }) {
         </div>
       </div>
       <p className="monitoring-disclaimer">
-        Camera controls are ready for Flask and OpenCV integration. No live feed or
-        connection is being claimed in this frontend.
+        {backendUnavailable
+          ? 'Camera status is temporarily unavailable. Showing the last known camera values.'
+          : 'Status values are reported by the Flask camera service.'}
       </p>
     </section>
   )

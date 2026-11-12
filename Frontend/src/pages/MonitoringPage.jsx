@@ -14,10 +14,10 @@ function MonitoringPage() {
           <h2>Monitor with clarity.</h2>
           <p>
             Use a connected camera or prepare local test media for future AI
-            inference. This interface is ready for backend integration.
+            inference.
           </p>
         </div>
-        <span className="demo-workspace-badge">Frontend interface only</span>
+        <span className="demo-workspace-badge">Flask camera service</span>
       </section>
 
       <MonitoringTabs
