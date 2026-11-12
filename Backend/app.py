@@ -1,4 +1,6 @@
-from flask import Flask
+import io
+
+from flask import Flask, Request
 from flask_cors import CORS
 
 from .config import (
@@ -6,14 +8,34 @@ from .config import (
     BACKEND_PORT,
     FRONTEND_ORIGINS,
     MAX_IMAGE_UPLOAD_BYTES,
+    MAX_VIDEO_UPLOAD_BYTES,
 )
 from .routes import register_routes
 from .routes.camera_routes import camera_service
 
 
+class InMemoryVideoRequest(Request):
+    def _get_file_stream(
+        self,
+        total_content_length,
+        content_type,
+        filename=None,
+        content_length=None,
+    ):
+        if self.method == "POST" and self.path == "/api/inference/video":
+            return io.BytesIO()
+        return super()._get_file_stream(
+            total_content_length=total_content_length,
+            content_type=content_type,
+            filename=filename,
+            content_length=content_length,
+        )
+
+
 def create_app():
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_UPLOAD_BYTES
+    app.request_class = InMemoryVideoRequest
+    app.config["MAX_CONTENT_LENGTH"] = MAX_VIDEO_UPLOAD_BYTES
     CORS(app, resources={r"/api/*": {"origins": FRONTEND_ORIGINS}})
     register_routes(app)
     return app

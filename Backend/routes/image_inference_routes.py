@@ -6,6 +6,7 @@ from http import HTTPStatus
 from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from ..config import MAX_IMAGE_UPLOAD_BYTES
 from ..image_inference_service import image_inference_service
 
 
@@ -28,6 +29,12 @@ def handle_upload_too_large(_error):
 
 @image_inference_blueprint.post("/image")
 def infer_image():
+    if request.content_length and request.content_length > MAX_IMAGE_UPLOAD_BYTES:
+        return _error_response(
+            "Uploaded image exceeds the 10 MB limit.",
+            HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+        )
+
     uploaded_file = request.files.get("image")
     if uploaded_file is None:
         return _error_response("An image file is required in the 'image' field.", HTTPStatus.BAD_REQUEST)
