@@ -265,6 +265,45 @@ a {
   transition: border-color 160ms ease, color 160ms ease;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.backend-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-secondary);
+  background: var(--surface);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.backend-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.backend-status.loading {
+  color: var(--text-muted);
+}
+
+.backend-status.connected {
+  color: var(--success);
+}
+
+.backend-status.disconnected {
+  color: #d29a3d;
+}
+
 .theme-toggle:hover {
   color: var(--text-primary);
   border-color: var(--accent);
@@ -1416,6 +1455,14 @@ a {
 
   .theme-toggle {
     padding: 10px;
+  }
+
+  .topbar-actions {
+    gap: 7px;
+  }
+
+  .backend-status {
+    padding: 0 8px;
   }
 
   .page-content {

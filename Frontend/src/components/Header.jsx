@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import BackendStatus from './BackendStatus'
 
 const pageDetails = {
   '/': {
@@ -32,16 +33,19 @@ function Header({ theme, onToggleTheme }) {
         <h1>{details.title}</h1>
         <p className="page-subtitle">{details.subtitle}</p>
       </div>
-      <button
-        className="theme-toggle"
-        type="button"
-        onClick={onToggleTheme}
-        aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-        title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-      >
-        {isDark ? <Sun size={18} /> : <Moon size={18} />}
-        <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
-      </button>
+      <div className="topbar-actions">
+        <BackendStatus />
+        <button
+          className="theme-toggle"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+          title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+        >
+          {isDark ? <Sun size={18} /> : <Moon size={18} />}
+          <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
+        </button>
+      </div>
     </header>
   )
 }
