@@ -32,3 +32,8 @@ Thumbs.db
 Documentation/
 Other_docs/
 Our_Try/
+
+# Frontend generated files
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.vite/
