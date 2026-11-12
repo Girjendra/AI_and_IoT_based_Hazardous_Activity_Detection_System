@@ -1,5 +1,6 @@
-import { FileVideo, Image, RotateCcw, UploadCloud } from 'lucide-react'
+import { Download, FileVideo, Image, RotateCcw, UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { inferImage, inferVideo } from '../../api/inference'
 import DetectionResultPanel from './DetectionResultPanel'
 
 const acceptedMedia = {
@@ -27,7 +28,13 @@ function TestMediaMonitor() {
   const [previewUrl, setPreviewUrl] = useState('')
   const [fileError, setFileError] = useState('')
   const [inferenceMessage, setInferenceMessage] = useState('')
+  const [inferenceState, setInferenceState] = useState('idle')
+  const [imageResult, setImageResult] = useState(null)
+  const [videoResultUrl, setVideoResultUrl] = useState('')
+  const [videoResultFilename, setVideoResultFilename] = useState('')
   const inputRef = useRef(null)
+  const requestIdRef = useRef(0)
+  const mountedRef = useRef(true)
   const mediaConfig = acceptedMedia[mediaType]
 
   useEffect(() => {
@@ -36,11 +43,34 @@ function TestMediaMonitor() {
     }
   }, [previewUrl])
 
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (videoResultUrl) URL.revokeObjectURL(videoResultUrl)
+    }
+  }, [videoResultUrl])
+
+  const clearInferenceResult = () => {
+    requestIdRef.current += 1
+    setInferenceState('idle')
+    setInferenceMessage('')
+    setImageResult(null)
+    setVideoResultUrl('')
+    setVideoResultFilename('')
+  }
+
   const resetSelection = () => {
+    clearInferenceResult()
     setSelectedFile(null)
     setPreviewUrl('')
     setFileError('')
-    setInferenceMessage('')
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -59,13 +89,41 @@ function TestMediaMonitor() {
     setSelectedFile(file)
     setPreviewUrl(URL.createObjectURL(file))
     setFileError('')
-    setInferenceMessage('')
+    clearInferenceResult()
   }
 
-  const handleInference = () => {
-    setInferenceMessage(
-      'Inference is unavailable until the Flask backend is connected. No model was executed.',
-    )
+  const handleInference = async () => {
+    if (!selectedFile || inferenceState === 'processing') return
+
+    const requestId = ++requestIdRef.current
+    setInferenceState('processing')
+    setInferenceMessage('Processing inference...')
+    setFileError('')
+    setImageResult(null)
+    setVideoResultUrl('')
+    setVideoResultFilename('')
+
+    try {
+      if (mediaType === 'image') {
+        const result = await inferImage(selectedFile)
+        if (!mountedRef.current || requestId !== requestIdRef.current) return
+        setImageResult(result)
+      } else {
+        const result = await inferVideo(selectedFile)
+        if (!mountedRef.current || requestId !== requestIdRef.current) return
+        if (!result.blob || result.blob.size === 0) {
+          throw new Error('Inference returned an empty video.')
+        }
+        setVideoResultFilename(result.filename)
+        setVideoResultUrl(URL.createObjectURL(result.blob))
+      }
+      setInferenceState('success')
+      setInferenceMessage('Inference completed successfully.')
+    } catch (error) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return
+      setInferenceState('error')
+      setInferenceMessage(error.message)
+    }
   }
 
   const handleMediaTypeChange = (nextMediaType) => {
@@ -73,6 +131,13 @@ function TestMediaMonitor() {
     resetSelection()
     setMediaType(nextMediaType)
   }
+
+  const inferenceStatus = {
+    idle: 'Inference ready',
+    processing: 'Inference processing',
+    success: 'Inference complete',
+    error: 'Inference error',
+  }[inferenceState]
 
   return (
     <div className="monitoring-workspace">
@@ -82,7 +147,7 @@ function TestMediaMonitor() {
             <p className="eyebrow">Local preview</p>
             <h2>Test {mediaConfig.label.toLowerCase()}</h2>
           </div>
-          <span className="pending-badge"><i />Inference pending</span>
+          <span className="pending-badge"><i />{inferenceStatus}</span>
         </div>
         <div className="media-type-switcher" role="group" aria-label="Test media type">
           <button
@@ -108,16 +173,40 @@ function TestMediaMonitor() {
           onChange={(event) => handleFile(event.target.files?.[0])}
         />
         {selectedFile ? (
-          <div className="media-preview-wrap">
-            {mediaType === 'image' ? (
-              <img className="media-preview" src={previewUrl} alt={`Selected ${mediaConfig.label.toLowerCase()} preview`} />
-            ) : (
-              <video className="media-preview" src={previewUrl} controls preload="metadata">
-                <track kind="captions" />
-                Your browser does not support video previews.
-              </video>
+          <>
+            <div className="media-preview-wrap">
+              {mediaType === 'image' ? (
+                <img className="media-preview" src={previewUrl} alt={`Selected ${mediaConfig.label.toLowerCase()} preview`} />
+              ) : (
+                <video className="media-preview" src={previewUrl} controls preload="metadata">
+                  <track kind="captions" />
+                  Your browser does not support video previews.
+                </video>
+              )}
+            </div>
+            {imageResult?.annotated_image && (
+              <div className="media-preview-wrap">
+                <img className="media-preview" src={imageResult.annotated_image} alt="Annotated inference result" />
+              </div>
             )}
-          </div>
+            {videoResultUrl && (
+              <>
+                <div className="media-preview-wrap">
+                  <video className="media-preview" src={videoResultUrl} controls preload="metadata">
+                    <track kind="captions" />
+                    Your browser does not support video previews.
+                  </video>
+                </div>
+                <a
+                  className="monitoring-secondary-action"
+                  href={videoResultUrl}
+                  download={videoResultFilename || 'annotated-video.mp4'}
+                >
+                  <Download size={15} /> Download annotated video
+                </a>
+              </>
+            )}
+          </>
         ) : (
           <button className="upload-dropzone" type="button" onClick={() => inputRef.current?.click()}>
             {mediaType === 'image' ? <Image size={28} /> : <FileVideo size={28} />}
@@ -139,8 +228,13 @@ function TestMediaMonitor() {
         )}
         {fileError && <p className="upload-error" role="alert">{fileError}</p>}
         <div className="media-actions">
-          <button className="monitoring-primary-action" type="button" onClick={handleInference} disabled={!selectedFile}>
-            Run inference
+          <button
+            className="monitoring-primary-action"
+            type="button"
+            onClick={handleInference}
+            disabled={!selectedFile || inferenceState === 'processing'}
+          >
+            {inferenceState === 'processing' ? 'Processing...' : 'Run inference'}
           </button>
           {selectedFile && (
             <button className="monitoring-secondary-action" type="button" onClick={resetSelection}>
@@ -148,10 +242,20 @@ function TestMediaMonitor() {
             </button>
           )}
         </div>
-        {inferenceMessage && <p className="inference-message" role="status">{inferenceMessage}</p>}
+        {inferenceMessage && (
+          <p className="inference-message" role={inferenceState === 'error' ? 'alert' : 'status'}>
+            {inferenceMessage}
+          </p>
+        )}
       </section>
 
-      <DetectionResultPanel />
+      <DetectionResultPanel
+        mediaType={mediaType}
+        inferenceState={inferenceState}
+        inferenceMessage={inferenceMessage}
+        imageResult={imageResult}
+        videoResultUrl={videoResultUrl}
+      />
     </div>
   )
 }

@@ -55,7 +55,11 @@ class VideoInferenceService:
                     raise ValueError("The uploaded video has invalid resolution or FPS metadata.")
 
                 output_container = av.open(output_buffer, mode="w", format="mp4")
-                output_stream = output_container.add_stream("mpeg4", rate=frame_rate)
+                output_stream = output_container.add_stream(
+                    "libx264",
+                    rate=frame_rate,
+                    options={"preset": "ultrafast", "crf": "23"},
+                )
                 output_stream.width = width
                 output_stream.height = height
                 output_stream.pix_fmt = "yuv420p"
