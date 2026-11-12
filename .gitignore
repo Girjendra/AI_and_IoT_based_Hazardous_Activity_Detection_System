@@ -12,6 +12,12 @@ __pycache__/
 # Dataset files - keep locally, do not push
 Datasets/
 
+# Generated static-image inference outputs
+AI_Model/inference/outputs/
+
+# Local video inference test inputs
+AI_Model/inference/test_videos/
+
 # IDE
 .vscode/
 
@@ -22,6 +28,7 @@ Datasets/
 .DS_Store
 Thumbs.db
 
+# Documentation and other files
 Documentation/
 Other_docs/
 Our_Try/
