@@ -1,17 +1,20 @@
 import { Camera, Cpu, Server } from 'lucide-react'
 
-const statuses = [
-  { label: 'AI model', value: 'Ready', note: 'UI demonstration only', icon: Cpu, tone: 'ready' },
-  { label: 'Camera service', value: 'Demo', note: 'Not connected', icon: Camera, tone: 'demo' },
-  { label: 'Backend service', value: 'Not connected', note: 'Awaiting Flask integration', icon: Server, tone: 'offline' },
-]
+function SystemStatus({ cameraRunning, backendAvailable }) {
+  const cameraValue = cameraRunning === null ? 'Unknown' : cameraRunning ? 'Running' : 'Stopped'
+  const cameraTone = cameraRunning === true ? 'ready' : 'offline'
+  const backendValue = backendAvailable === null ? 'Unknown' : backendAvailable ? 'Connected' : 'Unavailable'
+  const statuses = [
+    { label: 'AI model', value: 'Ready', note: 'Model status is not reported by this API', icon: Cpu, tone: 'ready' },
+    { label: 'Camera service', value: cameraValue, note: 'Backend camera status', icon: Camera, tone: cameraTone },
+    { label: 'Backend service', value: backendValue, note: 'Dashboard API requests', icon: Server, tone: backendAvailable === true ? 'ready' : 'offline' },
+  ]
 
-function SystemStatus() {
   return (
     <section className="dashboard-panel system-status-panel">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">Demo status · not live</p>
+          <p className="eyebrow">Backend status</p>
           <h2>System status</h2>
         </div>
       </div>

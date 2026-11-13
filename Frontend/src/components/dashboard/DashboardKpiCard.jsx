@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   Camera,
   CircleAlert,
+  Boxes,
   ScanSearch,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -11,6 +12,7 @@ const icons = {
   alert: AlertTriangle,
   critical: CircleAlert,
   camera: Camera,
+  devices: Boxes,
 }
 
 function DashboardKpiCard({ kpi }) {
@@ -23,7 +25,7 @@ function DashboardKpiCard({ kpi }) {
       </div>
       <strong>{kpi.value}</strong>
       <p>{kpi.description}</p>
-      <span className="demo-label">Demo data</span>
+      <span className="demo-label">{kpi.live ? 'Backend data' : 'Demo data'}</span>
     </>
   )
 
