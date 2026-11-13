@@ -56,6 +56,14 @@ def camera_status():
     return jsonify(camera_service.status())
 
 
+@camera_blueprint.get("/detections/latest")
+def latest_detection():
+    event = camera_service.latest_detection_event()
+    if event is None:
+        return _error_response("No live camera detection event is available.", 404)
+    return jsonify({"status": "success", "message": "Latest camera detection retrieved.", "data": event})
+
+
 @camera_blueprint.get("/stream")
 def camera_stream():
     generation = camera_service.stream_generation()

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from AI_Model.inference.camera_inference import CameraInference
+from .ai_detection_events import LatestDetectionEventStore, new_event_id, utc_timestamp
 
 
 LOGGER = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ class CameraService:
         self._processed_frames = 0
         self._started_at: float | None = None
         self._last_error: str | None = None
+        self._detection_events = LatestDetectionEventStore()
 
     def start(self, camera_index: int = 0) -> dict[str, Any]:
         if not isinstance(camera_index, int) or isinstance(camera_index, bool) or camera_index < 0:
@@ -92,6 +94,7 @@ class CameraService:
             self._latest_frame = None
             self._frame_sequence = 0
             self._last_error = None
+            self._detection_events.clear()
             session.thread.start()
             return self.status()["data"]
 
@@ -196,6 +199,7 @@ class CameraService:
             self._started_at = None
             self._latest_frame = None
             self._frame_sequence = 0
+            self._detection_events.clear()
 
     def _capture_loop(self, session: _CameraSession) -> None:
         try:
@@ -207,7 +211,7 @@ class CameraService:
                     break
 
                 try:
-                    annotated, _, _ = inference.process_frame(frame)
+                    annotated, detections, inference_duration = inference.process_frame(frame)
                     encoded_success, encoded = inference.cv2.imencode(".jpg", annotated)
                     if not encoded_success:
                         self._set_error(session, "Annotated frame could not be encoded.")
@@ -219,10 +223,27 @@ class CameraService:
 
                 now = time.perf_counter()
                 with self._frame_condition:
-                    if self._session is not session:
+                    if self._session is not session or session.stop_event.is_set():
                         break
                     self._latest_frame = encoded.tobytes()
                     self._frame_sequence += 1
+                    self._detection_events.publish(
+                        {
+                            "event_id": new_event_id(),
+                            "event_type": "ai_detection",
+                            "source": "live_camera",
+                            "source_id": f"camera-{session.camera_index}",
+                            "timestamp": utc_timestamp(),
+                            "camera_index": session.camera_index,
+                            "session_generation": session.generation,
+                            "frame_sequence": self._frame_sequence,
+                            "image_width": self._width,
+                            "image_height": self._height,
+                            "inference_duration_ms": round(inference_duration * 1000, 3),
+                            "device": "cpu",
+                            "detections": detections,
+                        }
+                    )
                     self._processed_frames += 1
                     elapsed = now - self._started_at if self._started_at else 0.0
                     self._processing_fps = self._processed_frames / elapsed if elapsed > 0 else 0.0
@@ -233,7 +254,24 @@ class CameraService:
             finally:
                 with self._frame_condition:
                     session.stop_event.set()
+                    if self._session is session:
+                        self._detection_events.clear()
                     self._frame_condition.notify_all()
+
+    def latest_detection_event(self) -> dict[str, Any] | None:
+        with self._lock:
+            session = self._session
+            event = self._detection_events.get()
+            if (
+                session is None
+                or event is None
+                or session.stop_event.is_set()
+                or session.thread is None
+                or not session.thread.is_alive()
+                or event["session_generation"] != session.generation
+            ):
+                return None
+            return event
 
     def _set_error(self, session: _CameraSession, message: str) -> None:
         LOGGER.error(message)
