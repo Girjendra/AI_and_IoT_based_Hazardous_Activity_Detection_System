@@ -249,4 +249,7 @@ class AlertService:
         )
 
 
-__all__ = ["AlertService"]
+alert_service = AlertService()
+
+
+__all__ = ["AlertService", "alert_service"]
