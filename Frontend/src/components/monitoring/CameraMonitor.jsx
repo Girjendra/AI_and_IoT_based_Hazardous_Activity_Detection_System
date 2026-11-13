@@ -1,6 +1,6 @@
 import { Camera, CircleStop, LoaderCircle, Play, VideoOff } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { cameraStreamUrl, fetchCameraStatus, startCamera, stopCamera } from '../../api/camera'
+import { cameraStreamUrl, fetchCameraStatus, fetchLatestCameraDetections, startCamera, stopCamera } from '../../api/camera'
 import DetectionResultPanel from './DetectionResultPanel'
 import MonitoringStatus from './MonitoringStatus'
 
@@ -20,6 +20,9 @@ function CameraMonitor() {
   const [streamError, setStreamError] = useState('')
   const [streamLoaded, setStreamLoaded] = useState(false)
   const [streamVersion, setStreamVersion] = useState(0)
+  const [latestDetectionEvent, setLatestDetectionEvent] = useState(null)
+  const [detectionLoading, setDetectionLoading] = useState(false)
+  const [detectionError, setDetectionError] = useState('')
 
   const updateStatus = useCallback(async (signal) => {
     try {
@@ -56,6 +59,54 @@ function CameraMonitor() {
   }, [cameraStatus.running])
 
   useEffect(() => {
+    if (!cameraStatus.running) {
+      setLatestDetectionEvent(null)
+      setDetectionLoading(false)
+      setDetectionError('')
+      return undefined
+    }
+
+    const controller = new AbortController()
+    let active = true
+    let timeoutId
+    setLatestDetectionEvent(null)
+    setDetectionLoading(true)
+    setDetectionError('')
+
+    const pollLatestDetections = async () => {
+      try {
+        const response = await fetchLatestCameraDetections({ signal: controller.signal })
+        if (!active) return
+        setLatestDetectionEvent(response.data)
+        setDetectionLoading(false)
+        setDetectionError('')
+      } catch (error) {
+        if (!active || error.name === 'AbortError') return
+        setLatestDetectionEvent(null)
+        if (error.message === 'No live camera detection event is available.') {
+          setDetectionLoading(true)
+          setDetectionError('')
+        } else {
+          setDetectionLoading(false)
+          setDetectionError(error.message)
+        }
+      } finally {
+        if (active && !controller.signal.aborted) {
+          timeoutId = window.setTimeout(pollLatestDetections, 1000)
+        }
+      }
+    }
+
+    pollLatestDetections()
+
+    return () => {
+      active = false
+      controller.abort()
+      window.clearTimeout(timeoutId)
+    }
+  }, [cameraStatus.running, cameraStatus.camera_index])
+
+  useEffect(() => {
     if (!cameraStatus.running) return undefined
 
     const streamReadyTimer = window.setTimeout(() => setStreamLoaded(true), 1500)
@@ -67,12 +118,16 @@ function CameraMonitor() {
     setErrorMessage('')
     setStreamError('')
     setStreamLoaded(false)
+    setLatestDetectionEvent(null)
+    setDetectionLoading(true)
+    setDetectionError('')
     try {
       const response = await startCamera(Number(cameraIndex))
       setCameraStatus(response.data)
       setStreamVersion((version) => version + 1)
     } catch (error) {
       setErrorMessage(error.message)
+      setDetectionLoading(false)
       await updateStatus()
     } finally {
       setIsOperating(false)
@@ -193,7 +248,13 @@ function CameraMonitor() {
           cameraStatus={cameraStatus}
           backendConnection={backendConnection}
         />
-        <DetectionResultPanel />
+        <DetectionResultPanel
+          mode="live-camera"
+          liveEvent={latestDetectionEvent}
+          liveActive={cameraStatus.running}
+          liveLoading={detectionLoading}
+          liveError={detectionError}
+        />
       </div>
     </div>
   )

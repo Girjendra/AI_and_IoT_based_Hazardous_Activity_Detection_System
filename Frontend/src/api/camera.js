@@ -61,6 +61,10 @@ export function fetchCameraStatus({ signal } = {}) {
   return cameraRequest('/api/camera/status', { signal, timeout: 5000 })
 }
 
+export function fetchLatestCameraDetections({ signal } = {}) {
+  return cameraRequest('/api/camera/detections/latest', { signal, timeout: 5000 })
+}
+
 export function startCamera(cameraIndex) {
   return cameraRequest('/api/camera/start', {
     method: 'POST',
