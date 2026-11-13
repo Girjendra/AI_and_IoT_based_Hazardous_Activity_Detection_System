@@ -13,7 +13,7 @@ const pageDetails = {
   },
   '/incidents': {
     title: 'Alerts & Incidents',
-    subtitle: 'Review and manage safety events as they are detected.',
+    subtitle: 'Review backend safety events and incident history.',
   },
   '/devices': {
     title: 'Devices & Sensors',
