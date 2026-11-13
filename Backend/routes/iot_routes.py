@@ -5,6 +5,7 @@ from http import HTTPStatus
 
 from flask import Blueprint, jsonify, request
 
+from ..decision_engine.pipeline import decision_pipeline
 from ..iot_sensor_service import iot_sensor_service
 
 
@@ -53,6 +54,10 @@ def submit_reading():
         reading["device_id"],
         reading["source"],
     )
+    try:
+        decision_pipeline.ingest_sensor_reading(reading)
+    except (OSError, RuntimeError, TypeError, ValueError):
+        LOGGER.exception("Decision pipeline rejected stored IoT sensor reading")
     return (
         jsonify(
             {

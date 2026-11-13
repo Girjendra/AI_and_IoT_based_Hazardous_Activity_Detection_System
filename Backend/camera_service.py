@@ -8,6 +8,7 @@ from typing import Any
 
 from AI_Model.inference.camera_inference import CameraInference
 from .ai_detection_events import LatestDetectionEventStore, new_event_id, utc_timestamp
+from .decision_engine.pipeline import DecisionPipeline, decision_pipeline
 
 
 LOGGER = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ class _CameraSession:
 class CameraService:
     """Own one OpenCV capture loop and expose its latest annotated frame."""
 
-    def __init__(self) -> None:
+    def __init__(self, pipeline: DecisionPipeline | None = None) -> None:
         self._lock = threading.RLock()
         self._frame_condition = threading.Condition(self._lock)
         self._session: _CameraSession | None = None
@@ -40,6 +41,7 @@ class CameraService:
         self._started_at: float | None = None
         self._last_error: str | None = None
         self._detection_events = LatestDetectionEventStore()
+        self._decision_pipeline = pipeline or decision_pipeline
 
     def start(self, camera_index: int = 0) -> dict[str, Any]:
         if not isinstance(camera_index, int) or isinstance(camera_index, bool) or camera_index < 0:
@@ -227,27 +229,30 @@ class CameraService:
                         break
                     self._latest_frame = encoded.tobytes()
                     self._frame_sequence += 1
-                    self._detection_events.publish(
-                        {
-                            "event_id": new_event_id(),
-                            "event_type": "ai_detection",
-                            "source": "live_camera",
-                            "source_id": f"camera-{session.camera_index}",
-                            "timestamp": utc_timestamp(),
-                            "camera_index": session.camera_index,
-                            "session_generation": session.generation,
-                            "frame_sequence": self._frame_sequence,
-                            "image_width": self._width,
-                            "image_height": self._height,
-                            "inference_duration_ms": round(inference_duration * 1000, 3),
-                            "device": "cpu",
-                            "detections": detections,
-                        }
-                    )
+                    event = {
+                        "event_id": new_event_id(),
+                        "event_type": "ai_detection",
+                        "source": "live_camera",
+                        "source_id": f"camera-{session.camera_index}",
+                        "timestamp": utc_timestamp(),
+                        "camera_index": session.camera_index,
+                        "session_generation": session.generation,
+                        "frame_sequence": self._frame_sequence,
+                        "image_width": self._width,
+                        "image_height": self._height,
+                        "inference_duration_ms": round(inference_duration * 1000, 3),
+                        "device": "cpu",
+                        "detections": detections,
+                    }
+                    self._detection_events.publish(event)
                     self._processed_frames += 1
                     elapsed = now - self._started_at if self._started_at else 0.0
                     self._processing_fps = self._processed_frames / elapsed if elapsed > 0 else 0.0
                     self._frame_condition.notify_all()
+                try:
+                    self._decision_pipeline.ingest_camera_event(event)
+                except (OSError, RuntimeError, TypeError, ValueError):
+                    LOGGER.exception("Decision pipeline rejected camera event")
         finally:
             try:
                 session.capture.release()
