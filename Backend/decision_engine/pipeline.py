@@ -113,7 +113,7 @@ class DecisionPipeline:
         latest_camera_events = self._latest_camera_events()
         evaluation = self._engine.evaluate(
             ai_events=latest_camera_events,
-            sensor_readings=self._latest_sensor_readings(),
+            sensor_readings=list(self._sensor_readings),
             evaluation_timestamp=evaluation_timestamp,
         )
         source_health = {"ai": camera_coverage} if camera_coverage else None
@@ -129,17 +129,6 @@ class DecisionPipeline:
                 current["timestamp"]
             ):
                 latest[source_id] = event
-        return list(latest.values())
-
-    def _latest_sensor_readings(self) -> list[dict[str, Any]]:
-        latest: dict[Any, dict[str, Any]] = {}
-        for reading in self._sensor_readings:
-            device_id = reading.get("device_id")
-            current = latest.get(device_id)
-            if current is None or _parse_timestamp(reading["timestamp"]) >= _parse_timestamp(
-                current["timestamp"]
-            ):
-                latest[device_id] = reading
         return list(latest.values())
 
     def _prune(self, evaluation_timestamp: datetime) -> None:
