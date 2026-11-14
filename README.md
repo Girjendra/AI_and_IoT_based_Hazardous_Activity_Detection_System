@@ -381,7 +381,7 @@ If PowerShell blocks activation, invoke the environment's executable directly in
 ### Install frontend dependencies
 
 ```powershell
-Set-Location Frontend
+cd Frontend
 npm.cmd ci
 ```
 
@@ -390,7 +390,7 @@ npm.cmd ci
 Open a PowerShell terminal at the repository root and run:
 
 ```powershell
-& .\venv\Scripts\python.exe -m Backend.app
+& .\.venv\Scripts\python.exe -m Backend.app
 ```
 
 The backend binds to `127.0.0.1:5000` by default. Confirm it is reachable:
@@ -406,7 +406,7 @@ The expected response includes `status: success` and `backend: running`.
 In a second PowerShell terminal, from the repository root:
 
 ```powershell
-Set-Location Frontend
+cd Frontend
 npm.cmd run dev
 ```
 
