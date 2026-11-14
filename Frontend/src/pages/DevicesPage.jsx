@@ -7,7 +7,7 @@ import {
   RefreshCw,
   Thermometer,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchLatestSensorReadings, fetchSensorStatus } from '../api/iot'
 
 function DevicesPage() {
@@ -15,20 +15,42 @@ function DevicesPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [refreshKey, setRefreshKey] = useState(0)
+  const refreshRef = useRef(() => {})
 
   useEffect(() => {
-    const controller = new AbortController()
-    const isRefresh = refreshKey > 0
-    setLoading(!isRefresh)
-    setRefreshing(isRefresh)
-    setError('')
+    let active = true
+    let inFlight = false
+    let manualRefreshPending = false
+    let hasAttempted = false
+    let controller
 
-    Promise.all([
-      fetchLatestSensorReadings({ signal: controller.signal }),
-      fetchSensorStatus({ signal: controller.signal }),
-    ])
-      .then(([readingsResponse, statusResponse]) => {
+    const loadDevices = async (manual = false) => {
+      if (!active) {
+        return
+      }
+      if (inFlight) {
+        manualRefreshPending = manualRefreshPending || manual
+        return
+      }
+
+      inFlight = true
+      controller = new AbortController()
+      if (!hasAttempted) {
+        setLoading(true)
+      }
+      if (manual) {
+        setRefreshing(true)
+      }
+
+      try {
+        const [readingsResponse, statusResponse] = await Promise.all([
+          fetchLatestSensorReadings({ signal: controller.signal }),
+          fetchSensorStatus({ signal: controller.signal }),
+        ])
+        if (!active) {
+          return
+        }
+
         const readings = readingsResponse.data?.readings || []
         const statuses = statusResponse.data?.devices || []
         const statusByDevice = new Map(statuses.map((status) => [status.device_id, status]))
@@ -59,21 +81,36 @@ function DevicesPage() {
             lastSeen: reading?.timestamp || latestReading?.timestamp || status?.last_seen,
           }
         }))
-      })
-      .catch((requestError) => {
-        if (requestError.name !== 'AbortError') {
+        setError('')
+      } catch (requestError) {
+        if (active && requestError.name !== 'AbortError') {
           setError(requestError.message)
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
+      } finally {
+        inFlight = false
+        hasAttempted = true
+        if (active) {
           setLoading(false)
           setRefreshing(false)
+          if (manualRefreshPending) {
+            manualRefreshPending = false
+            window.setTimeout(() => loadDevices(true), 0)
+          }
         }
-      })
+      }
+    }
 
-    return () => controller.abort()
-  }, [refreshKey])
+    refreshRef.current = () => loadDevices(true)
+    loadDevices()
+    const intervalId = window.setInterval(() => loadDevices(), 2000)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      controller?.abort()
+      refreshRef.current = () => {}
+    }
+  }, [])
 
   const formatTimestamp = (value) => {
     if (!value) {
@@ -114,7 +151,7 @@ function DevicesPage() {
         <button
           className="secondary-action"
           type="button"
-          onClick={() => setRefreshKey((current) => current + 1)}
+          onClick={() => refreshRef.current()}
           disabled={loading || refreshing}
         >
           <RefreshCw className={refreshing ? 'loading-icon' : ''} size={15} />
@@ -127,7 +164,7 @@ function DevicesPage() {
         <div className="devices-state devices-state-error" role="alert">
           <CircleAlert size={18} />
           <span>{error}</span>
-          <button className="secondary-action" type="button" onClick={() => setRefreshKey((current) => current + 1)}>
+          <button className="secondary-action" type="button" onClick={() => refreshRef.current()}>
             Try again
           </button>
         </div>
