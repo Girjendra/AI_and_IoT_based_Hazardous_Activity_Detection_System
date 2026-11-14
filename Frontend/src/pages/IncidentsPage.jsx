@@ -8,7 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   clearAllAlertHistory,
   clearResolvedAlertHistory,
@@ -26,7 +26,7 @@ function IncidentsPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [refreshKey, setRefreshKey] = useState(0)
+  const refreshRef = useRef(() => {})
   const [selectedAlertId, setSelectedAlertId] = useState(null)
   const [selectedAlert, setSelectedAlert] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -35,38 +35,83 @@ function IncidentsPage() {
   const [actionFeedback, setActionFeedback] = useState(null)
 
   useEffect(() => {
-    const controller = new AbortController()
-    const isRefresh = refreshKey > 0
-    setLoading(!isRefresh)
-    setRefreshing(isRefresh)
-    setError('')
+    let active = true
+    let inFlight = false
+    let manualRefreshPending = false
+    let hasAttempted = false
+    let controller
 
-    Promise.all([
-      fetchAlertSummary({ signal: controller.signal }),
-      fetchAlerts({
-        status: statusFilter,
-        severity: severityFilter,
-        signal: controller.signal,
-      }),
-    ])
-      .then(([summaryResponse, alertsResponse]) => {
+    const loadIncidents = async (manual = false) => {
+      if (!active) {
+        return
+      }
+      if (inFlight) {
+        manualRefreshPending = manualRefreshPending || manual
+        return
+      }
+
+      inFlight = true
+      controller = new AbortController()
+      if (!hasAttempted) {
+        setLoading(true)
+      }
+      if (manual) {
+        setRefreshing(true)
+      }
+
+      try {
+        const [summaryResponse, alertsResponse] = await Promise.all([
+          fetchAlertSummary({ signal: controller.signal }),
+          fetchAlerts({
+            status: statusFilter,
+            severity: severityFilter,
+            signal: controller.signal,
+          }),
+        ])
+        if (!active) {
+          return
+        }
+
         setSummary(summaryResponse.data)
-        setAlerts(alertsResponse.data?.alerts || [])
-      })
-      .catch((requestError) => {
-        if (requestError.name !== 'AbortError') {
+        const nextAlerts = alertsResponse.data?.alerts || []
+        setAlerts(nextAlerts)
+        setSelectedAlert((current) => {
+          if (!current) {
+            return current
+          }
+          const updated = nextAlerts.find((alert) => alert.alert_id === current.alert_id)
+          return updated ? { ...current, ...updated } : current
+        })
+        setError('')
+      } catch (requestError) {
+        if (active && requestError.name !== 'AbortError') {
           setError(requestError.message)
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
+      } finally {
+        inFlight = false
+        hasAttempted = true
+        if (active) {
           setLoading(false)
           setRefreshing(false)
+          if (manualRefreshPending) {
+            manualRefreshPending = false
+            window.setTimeout(() => loadIncidents(true), 0)
+          }
         }
-      })
+      }
+    }
 
-    return () => controller.abort()
-  }, [refreshKey, statusFilter, severityFilter])
+    refreshRef.current = () => loadIncidents(true)
+    loadIncidents()
+    const intervalId = window.setInterval(() => loadIncidents(), 2000)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      controller?.abort()
+      refreshRef.current = () => {}
+    }
+  }, [statusFilter, severityFilter])
 
   useEffect(() => {
     if (!selectedAlertId) {
@@ -116,7 +161,7 @@ function IncidentsPage() {
       setAlerts((current) => current.filter((item) => item.alert_id !== alert.alert_id))
       if (selectedAlertId === alert.alert_id) setSelectedAlertId(null)
       setActionFeedback({ type: 'success', message: 'Incident deleted.' })
-      setRefreshKey((current) => current + 1)
+      refreshRef.current()
     } catch (requestError) {
       setActionFeedback({ type: 'error', message: requestError.message })
     } finally {
@@ -141,7 +186,7 @@ function IncidentsPage() {
         type: 'success',
         message: `Cleared ${deletedCount} resolved incident${deletedCount === 1 ? '' : 's'}.`,
       })
-      setRefreshKey((current) => current + 1)
+      refreshRef.current()
     } catch (requestError) {
       setActionFeedback({ type: 'error', message: requestError.message })
     } finally {
@@ -164,7 +209,7 @@ function IncidentsPage() {
         type: 'success',
         message: `Cleared all history (${deletedCount} incident${deletedCount === 1 ? '' : 's'}).`,
       })
-      setRefreshKey((current) => current + 1)
+      refreshRef.current()
     } catch (requestError) {
       setActionFeedback({ type: 'error', message: requestError.message })
     } finally {
@@ -180,12 +225,12 @@ function IncidentsPage() {
         <div>
           <p className="eyebrow">Backend alert records</p>
           <h2>Alerts &amp; incidents</h2>
-          <p>Review alerts returned by the safety decision pipeline. Data is fetched on load and on manual refresh.</p>
+          <p>Review alerts returned by the safety decision pipeline. Data updates automatically while this page is open.</p>
         </div>
         <button
           className="secondary-action"
           type="button"
-          onClick={() => setRefreshKey((current) => current + 1)}
+          onClick={() => refreshRef.current()}
           disabled={loading || refreshing || Boolean(historyAction)}
         >
           <RefreshCw className={refreshing ? 'loading-icon' : ''} size={15} />
@@ -283,7 +328,7 @@ function IncidentsPage() {
           <div className="alert-state alert-state-error" role="alert">
             <AlertTriangle size={18} />
             <span>{error}</span>
-            <button className="secondary-action" type="button" onClick={() => setRefreshKey((current) => current + 1)}>
+            <button className="secondary-action" type="button" onClick={() => refreshRef.current()}>
               Try again
             </button>
           </div>
