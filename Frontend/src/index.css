@@ -1093,6 +1093,96 @@ a {
   line-height: 1.65;
 }
 
+.iot-source-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.iot-source-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.iot-source-heading h3 {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.iot-source-badge {
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+
+.iot-source-badge.simulated {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.iot-source-badge.esp32 {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.iot-source-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.iot-source-status-grid > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-soft);
+}
+
+.iot-source-status-grid span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.iot-source-status-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.iot-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.iot-source-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.iot-source-message {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.iot-source-message.error {
+  color: var(--danger, #d67d80);
+}
+
+.iot-source-message.success {
+  color: var(--success);
+}
+
 .device-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

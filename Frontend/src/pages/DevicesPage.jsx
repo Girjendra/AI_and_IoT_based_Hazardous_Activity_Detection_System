@@ -8,13 +8,24 @@ import {
   Thermometer,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { fetchLatestSensorReadings, fetchSensorStatus } from '../api/iot'
+import {
+  connectIoTESP32,
+  fetchIoTSourceStatus,
+  fetchLatestSensorReadings,
+  fetchSensorStatus,
+  startIoTSimulator,
+  stopIoTSimulator,
+} from '../api/iot'
 
 function DevicesPage() {
   const [devices, setDevices] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+  const [sourceStatus, setSourceStatus] = useState(null)
+  const [sourceError, setSourceError] = useState('')
+  const [sourceAction, setSourceAction] = useState('')
+  const [sourceFeedback, setSourceFeedback] = useState(null)
   const refreshRef = useRef(() => {})
 
   useEffect(() => {
@@ -43,16 +54,30 @@ function DevicesPage() {
       }
 
       try {
-        const [readingsResponse, statusResponse] = await Promise.all([
+        const [readingsResult, statusResult, sourceResult] = await Promise.allSettled([
           fetchLatestSensorReadings({ signal: controller.signal }),
           fetchSensorStatus({ signal: controller.signal }),
+          fetchIoTSourceStatus({ signal: controller.signal }),
         ])
         if (!active) {
           return
         }
+        if (readingsResult.status === 'rejected') {
+          throw readingsResult.reason
+        }
+        if (statusResult.status === 'rejected') {
+          throw statusResult.reason
+        }
 
-        const readings = readingsResponse.data?.readings || []
-        const statuses = statusResponse.data?.devices || []
+        const readings = readingsResult.value.data?.readings || []
+        const statuses = statusResult.value.data?.devices || []
+        if (sourceResult.status === 'fulfilled') {
+          setSourceStatus(sourceResult.value.data)
+          setSourceError('')
+        } else {
+          setSourceStatus(null)
+          setSourceError(sourceResult.reason.message)
+        }
         const statusByDevice = new Map(statuses.map((status) => [status.device_id, status]))
         const readingByDevice = new Map(readings.map((reading) => [reading.device_id, reading]))
         const deviceIds = [...new Set([...readingByDevice.keys(), ...statusByDevice.keys()])]
@@ -140,6 +165,28 @@ function DevicesPage() {
     return 'UNKNOWN'
   }
 
+  const runSourceAction = async (action, request) => {
+    setSourceAction(action)
+    setSourceFeedback(null)
+    try {
+      const response = await request()
+      setSourceFeedback({ type: 'success', message: response.message })
+      refreshRef.current()
+    } catch (requestError) {
+      setSourceFeedback({ type: 'error', message: requestError.message })
+      refreshRef.current()
+    } finally {
+      setSourceAction('')
+    }
+  }
+
+  const currentSource = sourceStatus?.source || 'offline'
+  const simulatorRunning = sourceStatus?.simulator?.running === true
+  const externalSimulatorActivity = sourceStatus?.simulator?.external_activity === true
+  const esp32Connected = sourceStatus?.esp32?.connected === true
+  const esp32Pending = sourceStatus?.mode === 'esp32_pending'
+  const sourceControlsDisabled = Boolean(sourceAction) || !sourceStatus
+
   return (
     <div className="devices-page">
       <section className="devices-intro">
@@ -157,6 +204,72 @@ function DevicesPage() {
           <RefreshCw className={refreshing ? 'loading-icon' : ''} size={15} />
           Refresh
         </button>
+      </section>
+
+      <section className="iot-source-panel dashboard-panel" aria-label="IoT Data Source">
+        <div className="iot-source-heading">
+          <div>
+            <p className="eyebrow">Sensor input</p>
+            <h3>IoT Data Source</h3>
+          </div>
+          <span className={`iot-source-badge ${currentSource}`}>
+            {currentSource === 'esp32' ? 'ESP32' : currentSource === 'simulated' ? 'SIMULATED' : 'OFFLINE'}
+          </span>
+        </div>
+
+        <div className="iot-source-status-grid">
+          <div>
+            <span>Simulator</span>
+            <strong>{simulatorRunning ? 'Running' : externalSimulatorActivity ? 'Terminal readings detected' : 'Stopped'}</strong>
+          </div>
+          <div>
+            <span>ESP32</span>
+            <strong>{esp32Connected ? 'Connected' : esp32Pending ? 'Waiting for readings' : 'Disconnected'}</strong>
+          </div>
+          <div>
+            <span>Last received reading</span>
+            <strong>{formatTimestamp(sourceStatus?.last_received_at)}</strong>
+          </div>
+        </div>
+
+        <div className="iot-source-actions">
+          <button
+            className="secondary-action"
+            type="button"
+            onClick={() => runSourceAction('start', startIoTSimulator)}
+            disabled={sourceControlsDisabled || simulatorRunning || externalSimulatorActivity || esp32Connected}
+          >
+            {sourceAction === 'start' ? 'Starting…' : 'Start Simulator'}
+          </button>
+          <button
+            className="secondary-action"
+            type="button"
+            onClick={() => runSourceAction('stop', stopIoTSimulator)}
+            disabled={sourceControlsDisabled || !simulatorRunning}
+          >
+            {sourceAction === 'stop' ? 'Stopping…' : 'Stop Simulator'}
+          </button>
+          <button
+            className="secondary-action"
+            type="button"
+            onClick={() => runSourceAction('connect', connectIoTESP32)}
+            disabled={sourceControlsDisabled || esp32Connected || esp32Pending}
+          >
+            {sourceAction === 'connect' ? 'Connecting…' : 'Connect ESP32'}
+          </button>
+        </div>
+
+        {sourceError && <div className="iot-source-message error" role="alert">Source status unavailable: {sourceError}</div>}
+        {externalSimulatorActivity && (
+          <div className="iot-source-message" role="status">
+            The backend does not manage terminal-launched simulator processes. Stop one from its terminal before starting the managed simulator.
+          </div>
+        )}
+        {sourceFeedback && (
+          <div className={`iot-source-message ${sourceFeedback.type}`} role={sourceFeedback.type === 'error' ? 'alert' : 'status'}>
+            {sourceFeedback.message}
+          </div>
+        )}
       </section>
 
       {loading && <div className="devices-state">Loading sensor readings…</div>}

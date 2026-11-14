@@ -190,6 +190,18 @@ AI Detection Results
     Web Dashboard
 ```
 
+### Managing the IoT Data Source
+
+The Devices & Sensors page can start and stop the backend-managed simulator or switch the backend to ESP32 mode. ESP32 is reported connected only after a valid, fresh `source: "esp32"` reading is received. If hardware readings become stale, the data source goes offline; the simulator is not restarted automatically.
+
+The existing terminal simulator workflow remains available from the repository root:
+
+```powershell
+python IoT/sensor_simulator.py --backend-url http://127.0.0.1:5000 --scenario normal
+```
+
+A terminal-launched simulator is not owned by the Flask backend and cannot be stopped from the dashboard. Recent terminal readings are detected to avoid starting a second managed simulator. Stop the terminal process with `Ctrl+C`. When ESP32 mode is selected, the backend rejects further simulated readings from that process, but does not terminate it. The backend only terminates the simulator process that it launched itself.
+
 ## 9. Repository Structure
 
 The repository is organized to separate the official YOLO source code from project-specific configurations and scripts.
