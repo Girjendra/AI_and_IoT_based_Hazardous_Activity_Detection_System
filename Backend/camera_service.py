@@ -12,6 +12,7 @@ from .decision_engine.pipeline import DecisionPipeline, decision_pipeline
 
 
 LOGGER = logging.getLogger(__name__)
+CAMERA_STARTUP_TIMEOUT_SECONDS = 30.0
 
 
 @dataclass
@@ -53,52 +54,95 @@ class CameraService:
                 if self._session.stop_event.is_set():
                     raise RuntimeError("The previous camera session is still terminating.")
                 if self._session.camera_index == camera_index:
-                    return self.status()["data"] | {"already_running": True}
-                raise RuntimeError(
-                    f"Camera {self._session.camera_index} is already running. "
-                    "Stop it before selecting another camera."
-                )
+                    session = self._session
+                    already_running = True
+                else:
+                    raise RuntimeError(
+                        f"Camera {self._session.camera_index} is already running. "
+                        "Stop it before selecting another camera."
+                    )
+            else:
+                try:
+                    inference = self._get_inference()
+                    capture = inference.cv2.VideoCapture(camera_index)
+                except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                    LOGGER.exception("Could not initialize camera %s", camera_index)
+                    raise RuntimeError(f"Camera {camera_index} could not be initialized.") from exc
 
+                if not capture.isOpened():
+                    capture.release()
+                    raise RuntimeError(
+                        f"Camera {camera_index} could not be opened. "
+                        "Check that it is connected and not in use."
+                    )
+
+                width = int(capture.get(inference.cv2.CAP_PROP_FRAME_WIDTH))
+                height = int(capture.get(inference.cv2.CAP_PROP_FRAME_HEIGHT))
+                if width <= 0 or height <= 0:
+                    capture.release()
+                    raise RuntimeError(f"Camera {camera_index} returned an invalid resolution.")
+
+                self._generation += 1
+                session = _CameraSession(self._generation, camera_index, capture)
+                session.thread = threading.Thread(
+                    target=self._capture_loop,
+                    args=(session,),
+                    name=f"camera-capture-{camera_index}-{session.generation}",
+                    daemon=True,
+                )
+                self._session = session
+                self._width = width
+                self._height = height
+                self._processing_fps = 0.0
+                self._processed_frames = 0
+                self._started_at = time.perf_counter()
+                self._latest_frame = None
+                self._frame_sequence = 0
+                self._last_error = None
+                self._detection_events.clear()
+                session.thread.start()
+                already_running = False
+
+        if not self._wait_for_first_frame(session):
+            with self._lock:
+                startup_error = self._last_error
+                if self._session is session:
+                    session.stop_event.set()
+                    self._frame_condition.notify_all()
             try:
-                inference = self._get_inference()
-                capture = inference.cv2.VideoCapture(camera_index)
-            except (OSError, RuntimeError, TypeError, ValueError) as exc:
-                LOGGER.exception("Could not initialize camera %s", camera_index)
-                raise RuntimeError(f"Camera {camera_index} could not be initialized.") from exc
-
-            if not capture.isOpened():
-                capture.release()
-                raise RuntimeError(
-                    f"Camera {camera_index} could not be opened. "
-                    "Check that it is connected and not in use."
-                )
-
-            width = int(capture.get(inference.cv2.CAP_PROP_FRAME_WIDTH))
-            height = int(capture.get(inference.cv2.CAP_PROP_FRAME_HEIGHT))
-            if width <= 0 or height <= 0:
-                capture.release()
-                raise RuntimeError(f"Camera {camera_index} returned an invalid resolution.")
-
-            self._generation += 1
-            session = _CameraSession(self._generation, camera_index, capture)
-            session.thread = threading.Thread(
-                target=self._capture_loop,
-                args=(session,),
-                name=f"camera-capture-{camera_index}-{session.generation}",
-                daemon=True,
+                self.stop()
+            except RuntimeError as exc:
+                raise RuntimeError("Camera startup failed and its capture thread did not stop safely.") from exc
+            if startup_error:
+                raise RuntimeError(startup_error)
+            raise RuntimeError(
+                f"Camera {camera_index} did not produce its first frame within "
+                f"{CAMERA_STARTUP_TIMEOUT_SECONDS:g} seconds."
             )
-            self._session = session
-            self._width = width
-            self._height = height
-            self._processing_fps = 0.0
-            self._processed_frames = 0
-            self._started_at = time.perf_counter()
-            self._latest_frame = None
-            self._frame_sequence = 0
-            self._last_error = None
-            self._detection_events.clear()
-            session.thread.start()
-            return self.status()["data"]
+
+        with self._lock:
+            if self._session is not session or session.stop_event.is_set():
+                raise RuntimeError("Camera stopped before its first frame was ready.")
+            data = self.status()["data"]
+            return data | ({"already_running": True} if already_running else {})
+
+    def _wait_for_first_frame(self, session: _CameraSession) -> bool:
+        deadline = time.monotonic() + CAMERA_STARTUP_TIMEOUT_SECONDS
+        with self._frame_condition:
+            while True:
+                if (
+                    self._session is not session
+                    or session.stop_event.is_set()
+                    or session.thread is None
+                    or not session.thread.is_alive()
+                ):
+                    return False
+                if self._latest_frame is not None and self._frame_sequence > 0:
+                    return True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._frame_condition.wait(timeout=remaining)
 
     def stop(self) -> dict[str, Any]:
         with self._lock:
@@ -156,9 +200,9 @@ class CameraService:
         self,
         generation: int | None = None,
         last_sequence: int = 0,
-        timeout: float = 1.0,
+        timeout: float | None = 1.0,
     ) -> tuple[bytes, int] | None:
-        deadline = time.monotonic() + timeout
+        deadline = time.monotonic() + timeout if timeout is not None else None
         with self._frame_condition:
             if generation is None and self._session is not None:
                 generation = self._session.generation
@@ -176,10 +220,13 @@ class CameraService:
                 if self._latest_frame is not None and self._frame_sequence > last_sequence:
                     return self._latest_frame, self._frame_sequence
 
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    return None
-                self._frame_condition.wait(timeout=remaining)
+                if deadline is None:
+                    self._frame_condition.wait()
+                else:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return None
+                    self._frame_condition.wait(timeout=remaining)
 
     def shutdown(self) -> None:
         self.stop()

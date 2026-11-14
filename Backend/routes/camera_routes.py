@@ -76,7 +76,7 @@ def camera_stream():
             result = camera_service.latest_frame(
                 generation=generation,
                 last_sequence=last_sequence,
-                timeout=1.0,
+                timeout=None,
             )
             if result is None:
                 return
@@ -91,7 +91,11 @@ def camera_stream():
                 + b"\r\n"
             )
 
-    return Response(
+    response = Response(
         generate(),
         mimetype="multipart/x-mixed-replace; boundary=frame",
     )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Accel-Buffering"] = "no"
+    return response

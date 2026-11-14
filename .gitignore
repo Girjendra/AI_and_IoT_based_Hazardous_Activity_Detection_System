@@ -24,6 +24,10 @@ AI_Model/inference/test_videos/
 # Logs
 *.log
 
+# Local SQLite runtime data
+Backend/data/*.db
+Backend/data/*.db-*
+
 # OS files
 .DS_Store
 Thumbs.db

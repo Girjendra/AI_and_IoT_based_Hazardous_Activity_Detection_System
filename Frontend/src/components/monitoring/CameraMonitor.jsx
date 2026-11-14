@@ -106,13 +106,6 @@ function CameraMonitor() {
     }
   }, [cameraStatus.running, cameraStatus.camera_index])
 
-  useEffect(() => {
-    if (!cameraStatus.running) return undefined
-
-    const streamReadyTimer = window.setTimeout(() => setStreamLoaded(true), 1500)
-    return () => window.clearTimeout(streamReadyTimer)
-  }, [cameraStatus.running, streamVersion])
-
   const handleStart = async () => {
     setIsOperating(true)
     setErrorMessage('')

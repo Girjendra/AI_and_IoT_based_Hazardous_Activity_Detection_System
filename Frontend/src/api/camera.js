@@ -68,6 +68,7 @@ export function fetchLatestCameraDetections({ signal } = {}) {
 export function startCamera(cameraIndex) {
   return cameraRequest('/api/camera/start', {
     method: 'POST',
+    timeout: 45000,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ camera_index: cameraIndex }),
   })

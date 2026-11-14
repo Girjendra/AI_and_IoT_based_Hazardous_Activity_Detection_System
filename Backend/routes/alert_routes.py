@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
+from uuid import UUID
 
 from flask import Blueprint, jsonify, request
 
@@ -55,6 +56,47 @@ def alert_summary():
         "status": "success",
         "message": "Alert summary retrieved.",
         "data": alert_service.get_alert_summary(),
+    })
+
+
+@alert_blueprint.delete("/history/resolved")
+def delete_resolved_history():
+    deleted_count = alert_service.delete_resolved_alerts()
+    return jsonify({
+        "status": "success",
+        "message": "Resolved alert history cleared.",
+        "data": {"deleted_count": deleted_count},
+    })
+
+
+@alert_blueprint.delete("/history")
+def delete_all_history():
+    if request.args.get("confirm") != "true":
+        return _error_response(
+            "Clearing all alert history requires confirm=true.",
+            HTTPStatus.BAD_REQUEST,
+        )
+    deleted_count = alert_service.delete_all_alerts()
+    return jsonify({
+        "status": "success",
+        "message": "All alert history cleared.",
+        "data": {"deleted_count": deleted_count},
+    })
+
+
+@alert_blueprint.delete("/<alert_id>")
+def delete_alert(alert_id: str):
+    try:
+        normalized_id = str(UUID(alert_id))
+    except (AttributeError, ValueError):
+        return _error_response("alert_id must be a valid UUID.", HTTPStatus.BAD_REQUEST)
+
+    if not alert_service.delete_alert(normalized_id):
+        return _error_response("Alert not found.", HTTPStatus.NOT_FOUND)
+    return jsonify({
+        "status": "success",
+        "message": "Alert deleted.",
+        "data": {"alert_id": normalized_id},
     })
 
 

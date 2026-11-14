@@ -1,12 +1,13 @@
 const DEFAULT_BACKEND_URL = 'http://127.0.0.1:5000'
 const backendUrl = (import.meta.env.VITE_BACKEND_URL || DEFAULT_BACKEND_URL).replace(/\/$/, '')
 
-async function alertsRequest(path, { signal } = {}) {
+async function alertsRequest(path, { signal, method = 'GET' } = {}) {
   let response
 
   try {
     response = await fetch(`${backendUrl}${path}`, {
       signal,
+      method,
       headers: { Accept: 'application/json' },
     })
   } catch (error) {
@@ -48,4 +49,16 @@ export function fetchAlerts({ status, severity, signal } = {}) {
 
 export function fetchAlert(alertId, { signal } = {}) {
   return alertsRequest(`/api/alerts/${encodeURIComponent(alertId)}`, { signal })
+}
+
+export function deleteAlert(alertId) {
+  return alertsRequest(`/api/alerts/${encodeURIComponent(alertId)}`, { method: 'DELETE' })
+}
+
+export function clearResolvedAlertHistory() {
+  return alertsRequest('/api/alerts/history/resolved', { method: 'DELETE' })
+}
+
+export function clearAllAlertHistory() {
+  return alertsRequest('/api/alerts/history?confirm=true', { method: 'DELETE' })
 }

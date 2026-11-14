@@ -2,12 +2,21 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock3,
+  LoaderCircle,
   RefreshCw,
   ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { fetchAlert, fetchAlerts, fetchAlertSummary } from '../api/alerts'
+import {
+  clearAllAlertHistory,
+  clearResolvedAlertHistory,
+  deleteAlert as deleteAlertRequest,
+  fetchAlert,
+  fetchAlerts,
+  fetchAlertSummary,
+} from '../api/alerts'
 
 function IncidentsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
@@ -22,6 +31,8 @@ function IncidentsPage() {
   const [selectedAlert, setSelectedAlert] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const [historyAction, setHistoryAction] = useState('')
+  const [actionFeedback, setActionFeedback] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -94,6 +105,75 @@ function IncidentsPage() {
 
   const renderSummaryValue = (value) => (typeof value === 'number' ? value : 0)
 
+  const handleDeleteAlert = async (alert) => {
+    const hazardName = alert.hazard || 'this incident'
+    if (!window.confirm(`Delete ${hazardName} from incident history? This cannot be undone.`)) return
+
+    setHistoryAction(alert.alert_id)
+    setActionFeedback(null)
+    try {
+      await deleteAlertRequest(alert.alert_id)
+      setAlerts((current) => current.filter((item) => item.alert_id !== alert.alert_id))
+      if (selectedAlertId === alert.alert_id) setSelectedAlertId(null)
+      setActionFeedback({ type: 'success', message: 'Incident deleted.' })
+      setRefreshKey((current) => current + 1)
+    } catch (requestError) {
+      setActionFeedback({ type: 'error', message: requestError.message })
+    } finally {
+      setHistoryAction('')
+    }
+  }
+
+  const handleClearResolved = async () => {
+    if (!window.confirm('Clear all resolved incidents? Active incidents will be kept.')) return
+
+    setHistoryAction('resolved')
+    setActionFeedback(null)
+    try {
+      const response = await clearResolvedAlertHistory()
+      const deletedCount = response.data?.deleted_count ?? 0
+      setAlerts((current) => current.filter((alert) => alert.status !== 'resolved'))
+      const selectedIsResolved = alerts.some(
+        (alert) => alert.alert_id === selectedAlertId && alert.status === 'resolved',
+      ) || selectedAlert?.status === 'resolved'
+      if (selectedIsResolved) setSelectedAlertId(null)
+      setActionFeedback({
+        type: 'success',
+        message: `Cleared ${deletedCount} resolved incident${deletedCount === 1 ? '' : 's'}.`,
+      })
+      setRefreshKey((current) => current + 1)
+    } catch (requestError) {
+      setActionFeedback({ type: 'error', message: requestError.message })
+    } finally {
+      setHistoryAction('')
+    }
+  }
+
+  const handleClearAll = async () => {
+    if (!window.confirm('Delete every active and resolved incident? This cannot be undone.')) return
+    if (window.prompt('Type DELETE ALL to confirm clearing all incident history.') !== 'DELETE ALL') return
+
+    setHistoryAction('all')
+    setActionFeedback(null)
+    try {
+      const response = await clearAllAlertHistory()
+      const deletedCount = response.data?.deleted_count ?? 0
+      setAlerts([])
+      setSelectedAlertId(null)
+      setActionFeedback({
+        type: 'success',
+        message: `Cleared all history (${deletedCount} incident${deletedCount === 1 ? '' : 's'}).`,
+      })
+      setRefreshKey((current) => current + 1)
+    } catch (requestError) {
+      setActionFeedback({ type: 'error', message: requestError.message })
+    } finally {
+      setHistoryAction('')
+    }
+  }
+
+  const deletionDisabled = loading || refreshing || Boolean(historyAction)
+
   return (
     <div className="incidents-page">
       <section className="incidents-intro">
@@ -106,7 +186,7 @@ function IncidentsPage() {
           className="secondary-action"
           type="button"
           onClick={() => setRefreshKey((current) => current + 1)}
-          disabled={loading || refreshing}
+          disabled={loading || refreshing || Boolean(historyAction)}
         >
           <RefreshCw className={refreshing ? 'loading-icon' : ''} size={15} />
           Refresh
@@ -149,6 +229,7 @@ function IncidentsPage() {
                 key={value}
                 type="button"
                 onClick={() => setStatusFilter(value)}
+                disabled={Boolean(historyAction)}
               >
                 {label}
               </button>
@@ -156,13 +237,46 @@ function IncidentsPage() {
           </div>
           <label className="alert-select">
             <span>Severity</span>
-            <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}>
+            <select
+              value={severityFilter}
+              onChange={(event) => setSeverityFilter(event.target.value)}
+              disabled={Boolean(historyAction)}
+            >
               <option value="all">All severities</option>
               <option value="WARNING">WARNING</option>
               <option value="CRITICAL">CRITICAL</option>
             </select>
           </label>
+          <div className="incident-history-actions">
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={handleClearResolved}
+              disabled={deletionDisabled || renderSummaryValue(summary?.resolved) === 0}
+            >
+              <Trash2 size={15} />
+              {historyAction === 'resolved' ? 'Clearing...' : 'Clear Resolved History'}
+            </button>
+            <button
+              className="secondary-action incident-danger-action"
+              type="button"
+              onClick={handleClearAll}
+              disabled={deletionDisabled || renderSummaryValue(summary?.total) === 0}
+            >
+              <Trash2 size={15} />
+              {historyAction === 'all' ? 'Clearing...' : 'Clear All History'}
+            </button>
+          </div>
         </div>
+
+        {actionFeedback && (
+          <div
+            className={`alert-action-feedback ${actionFeedback.type === 'error' ? 'alert-state-error' : ''}`}
+            role={actionFeedback.type === 'error' ? 'alert' : 'status'}
+          >
+            {actionFeedback.message}
+          </div>
+        )}
 
         {loading && <div className="alert-state">Loading alerts…</div>}
         {!loading && error && (
@@ -183,12 +297,13 @@ function IncidentsPage() {
         {!loading && !error && alerts.length > 0 && (
           <div className="alert-list">
             {alerts.map((alert) => (
-              <button
-                className="alert-list-row"
-                key={alert.alert_id}
-                type="button"
-                onClick={() => setSelectedAlertId(alert.alert_id)}
-              >
+              <div className="alert-list-entry" key={alert.alert_id}>
+                <button
+                  className="alert-list-row"
+                  type="button"
+                  onClick={() => setSelectedAlertId(alert.alert_id)}
+                  disabled={Boolean(historyAction)}
+                >
                 <span className={`severity-badge ${severityClass(alert.severity)}`}>{alert.severity}</span>
                 <span className="alert-list-main">
                   <strong>{alert.hazard || 'Unnamed hazard'}</strong>
@@ -196,7 +311,20 @@ function IncidentsPage() {
                 </span>
                 <span className={`alert-status ${alert.status}`}>{alert.status}</span>
                 <span className="alert-list-time">{formatTimestamp(alert.last_seen_at)}</span>
-              </button>
+                </button>
+                <button
+                  className="icon-action alert-delete-action"
+                  type="button"
+                  onClick={() => handleDeleteAlert(alert)}
+                  disabled={deletionDisabled}
+                  aria-label={`Delete ${alert.hazard || 'incident'}`}
+                  title="Delete incident"
+                >
+                  {historyAction === alert.alert_id
+                    ? <LoaderCircle className="loading-icon" size={15} />
+                    : <Trash2 size={15} />}
+                </button>
+              </div>
             ))}
           </div>
         )}
