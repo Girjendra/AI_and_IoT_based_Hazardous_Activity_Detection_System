@@ -42,3 +42,6 @@ Our_Try/
 Frontend/node_modules/
 Frontend/dist/
 Frontend/.vite/
+
+# PlatformIO generated firmware build files
+IoT/ESP32_Firmware/.pio/
