@@ -20,8 +20,12 @@ void printDiagnostics() {
     const FlameReading fire = flame.read();
 
     Serial.println("--- Sensor diagnostics ---");
-    Serial.printf("MQ-2: raw_adc=%u, adc_pin_voltage_estimate=%.3f V, estimated_ao=%.3f V, warmup=%s",
-                  gas.rawAdc,
+    Serial.printf("MQ-2: samples=10, adc_avg=%u, adc_min=%u, adc_max=%u, adc_range=%u, variation=%s, adc_pin_voltage_estimate=%.3f V, estimated_ao=%.3f V, warmup=%s",
+                  gas.averageAdc,
+                  gas.minimumAdc,
+                  gas.maximumAdc,
+                  gas.adcRange,
+                  gas.largeVariation ? "large" : "normal",
                   gas.adcPinVoltage,
                   gas.estimatedSensorAoVoltage,
                   gas.warmupComplete ? "complete" : "pending");

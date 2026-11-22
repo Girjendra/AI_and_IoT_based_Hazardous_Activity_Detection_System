@@ -2,6 +2,12 @@
 
 #include "firmware_config.h"
 
+namespace {
+constexpr uint8_t MQ2_SAMPLE_COUNT = 10;
+// Diagnostic heuristic only; the value is not a sensor fault threshold.
+constexpr uint16_t MQ2_LARGE_VARIATION_THRESHOLD_RAW = 250;
+}
+
 void Mq2Sensor::begin() {
     pinMode(FirmwareConfig::MQ2_AO_PIN, INPUT);
     analogReadResolution(FirmwareConfig::ADC_RESOLUTION_BITS);
@@ -11,11 +17,31 @@ void Mq2Sensor::begin() {
 
 Mq2Reading Mq2Sensor::read() const {
     Mq2Reading reading;
-    reading.rawAdc = static_cast<uint16_t>(analogRead(FirmwareConfig::MQ2_AO_PIN));
+    uint16_t minimumAdc = 4095;
+    uint16_t maximumAdc = 0;
+    uint32_t sumAdc = 0;
+
+    for (uint8_t sampleIndex = 0; sampleIndex < MQ2_SAMPLE_COUNT; ++sampleIndex) {
+        const uint16_t sample =
+            static_cast<uint16_t>(analogRead(FirmwareConfig::MQ2_AO_PIN));
+        minimumAdc = min(minimumAdc, sample);
+        maximumAdc = max(maximumAdc, sample);
+        sumAdc += sample;
+    }
+
+    reading.minimumAdc = minimumAdc;
+    reading.maximumAdc = maximumAdc;
+    reading.averageAdc = static_cast<uint16_t>(sumAdc / MQ2_SAMPLE_COUNT);
+    reading.rawAdc = reading.averageAdc;
+    reading.adcRange = reading.maximumAdc - reading.minimumAdc;
+    reading.largeVariation =
+        reading.adcRange >= MQ2_LARGE_VARIATION_THRESHOLD_RAW;
+
     // analogRead() is non-calibrated. This converts the raw code using the
-    // configured nominal reference only; it is not a precision voltage read.
+    // average sample and configured nominal reference only; it is not a
+    // precision voltage read.
     reading.adcPinVoltage =
-        (static_cast<float>(reading.rawAdc) /
+        (static_cast<float>(reading.averageAdc) /
          static_cast<float>((1UL << FirmwareConfig::ADC_RESOLUTION_BITS) - 1UL)) *
         FirmwareConfig::ADC_REFERENCE_VOLTAGE;
 
