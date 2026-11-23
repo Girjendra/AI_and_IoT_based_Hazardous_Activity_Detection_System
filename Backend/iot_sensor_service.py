@@ -77,27 +77,24 @@ class IoTSensorService:
         if not 0 <= raw_adc <= 4095:
             raise ValueError("readings.mq2.raw_adc must be between 0 and 4095.")
 
-        dht22 = readings.get("dht22")
-        if (
-            not isinstance(dht22, dict)
-            or "temperature_c" not in dht22
-            or "humidity_percent" not in dht22
-        ):
-            raise ValueError(
-                "readings.dht22.temperature_c and humidity_percent are required."
+        dht22 = readings.get("dht22", {})
+        if not isinstance(dht22, dict):
+            raise ValueError("readings.dht22 must be an object when provided.")
+        normalized_dht22: dict[str, float | int] = {}
+        if "temperature_c" in dht22:
+            normalized_dht22["temperature_c"] = _bounded_number(
+                dht22["temperature_c"],
+                "readings.dht22.temperature_c",
+                -40,
+                80,
             )
-        temperature_c = _bounded_number(
-            dht22["temperature_c"],
-            "readings.dht22.temperature_c",
-            -40,
-            80,
-        )
-        humidity_percent = _bounded_number(
-            dht22["humidity_percent"],
-            "readings.dht22.humidity_percent",
-            0,
-            100,
-        )
+        if "humidity_percent" in dht22:
+            normalized_dht22["humidity_percent"] = _bounded_number(
+                dht22["humidity_percent"],
+                "readings.dht22.humidity_percent",
+                0,
+                100,
+            )
 
         flame = readings.get("flame")
         if not isinstance(flame, dict) or "detected" not in flame:
@@ -123,10 +120,7 @@ class IoTSensorService:
             "source": source,
             "readings": {
                 "mq2": {"raw_adc": raw_adc},
-                "dht22": {
-                    "temperature_c": temperature_c,
-                    "humidity_percent": humidity_percent,
-                },
+                "dht22": normalized_dht22,
                 "flame": normalized_flame,
             },
             "received_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),

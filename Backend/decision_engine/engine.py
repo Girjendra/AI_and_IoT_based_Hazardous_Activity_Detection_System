@@ -241,35 +241,40 @@ class DecisionEngine:
         else:
             validation_issues.append("MQ-2 reading unavailable or invalid.")
 
-        dht22 = values.get("dht22", {})
-        temperature = dht22.get("temperature_c") if isinstance(dht22, dict) else None
-        humidity = dht22.get("humidity_percent") if isinstance(dht22, dict) else None
-        if _finite_number(temperature) and -40 <= temperature <= 80:
-            severity = (
-                SEVERITY_NORMAL if temperature < TEMPERATURE_NORMAL_MAX
-                else SEVERITY_WARNING if temperature < TEMPERATURE_WARNING_MAX
-                else SEVERITY_CRITICAL
-            )
-            if severity != SEVERITY_NORMAL:
-                self._append_hazard(
-                    hazards, "Temperature", "temperature", severity, source, source_id,
-                    temperature, "below 40 C NORMAL; 40-49.99 C WARNING; 50 C or higher CRITICAL",
-                    None, reading_time, f"Temperature is {temperature} C.",
-                )
-                reasons.append(hazards[-1]["reason"])
-        else:
-            validation_issues.append("DHT22 temperature is unavailable or invalid.")
+        dht22 = values.get("dht22")
+        if dht22 is not None and not isinstance(dht22, dict):
+            validation_issues.append("DHT22 reading ignored: expected an object.")
+        elif isinstance(dht22, dict):
+            if "temperature_c" in dht22:
+                temperature = dht22["temperature_c"]
+                if _finite_number(temperature) and -40 <= temperature <= 80:
+                    severity = (
+                        SEVERITY_NORMAL if temperature < TEMPERATURE_NORMAL_MAX
+                        else SEVERITY_WARNING if temperature < TEMPERATURE_WARNING_MAX
+                        else SEVERITY_CRITICAL
+                    )
+                    if severity != SEVERITY_NORMAL:
+                        self._append_hazard(
+                            hazards, "Temperature", "temperature", severity, source, source_id,
+                            temperature, "below 40 C NORMAL; 40-49.99 C WARNING; 50 C or higher CRITICAL",
+                            None, reading_time, f"Temperature is {temperature} C.",
+                        )
+                        reasons.append(hazards[-1]["reason"])
+                else:
+                    validation_issues.append("DHT22 temperature is unavailable or invalid.")
 
-        if _finite_number(humidity) and 0 <= humidity <= 100:
-            if humidity < HUMIDITY_NORMAL_MIN or humidity > HUMIDITY_NORMAL_MAX:
-                self._append_hazard(
-                    hazards, "Humidity", "humidity", SEVERITY_WARNING, source, source_id,
-                    humidity, "30-70% NORMAL; outside that range WARNING",
-                    None, reading_time, f"Humidity is {humidity}%.",
-                )
-                reasons.append(hazards[-1]["reason"])
-        else:
-            validation_issues.append("DHT22 humidity is unavailable or invalid.")
+            if "humidity_percent" in dht22:
+                humidity = dht22["humidity_percent"]
+                if _finite_number(humidity) and 0 <= humidity <= 100:
+                    if humidity < HUMIDITY_NORMAL_MIN or humidity > HUMIDITY_NORMAL_MAX:
+                        self._append_hazard(
+                            hazards, "Humidity", "humidity", SEVERITY_WARNING, source, source_id,
+                            humidity, "30-70% NORMAL; outside that range WARNING",
+                            None, reading_time, f"Humidity is {humidity}%.",
+                        )
+                        reasons.append(hazards[-1]["reason"])
+                else:
+                    validation_issues.append("DHT22 humidity is unavailable or invalid.")
 
         flame = values.get("flame", {})
         detected = flame.get("detected") if isinstance(flame, dict) else None
@@ -324,7 +329,11 @@ class DecisionEngine:
             values = latest_reading.get("readings") if latest_reading else None
             complete, availability_reason = self._validate_sensor_fields(values)
             if in_correlation_window and complete:
-                statuses.append({"device_id": str(device_id), "status": "available"})
+                statuses.append({
+                    "device_id": str(device_id),
+                    "status": "available",
+                    "available_fields": self._available_sensor_fields(values),
+                })
             elif in_correlation_window:
                 statuses.append({
                     "device_id": str(device_id),
@@ -370,12 +379,17 @@ class DecisionEngine:
             missing_or_invalid.append("MQ-2 raw_adc")
 
         dht22 = values.get("dht22")
-        temperature = dht22.get("temperature_c") if isinstance(dht22, dict) else None
-        humidity = dht22.get("humidity_percent") if isinstance(dht22, dict) else None
-        if not _finite_number(temperature) or not -40 <= temperature <= 80:
-            missing_or_invalid.append("DHT22 temperature_c")
-        if not _finite_number(humidity) or not 0 <= humidity <= 100:
-            missing_or_invalid.append("DHT22 humidity_percent")
+        if dht22 is not None and not isinstance(dht22, dict):
+            missing_or_invalid.append("DHT22 object")
+        elif isinstance(dht22, dict):
+            if "temperature_c" in dht22:
+                temperature = dht22["temperature_c"]
+                if not _finite_number(temperature) or not -40 <= temperature <= 80:
+                    missing_or_invalid.append("DHT22 temperature_c")
+            if "humidity_percent" in dht22:
+                humidity = dht22["humidity_percent"]
+                if not _finite_number(humidity) or not 0 <= humidity <= 100:
+                    missing_or_invalid.append("DHT22 humidity_percent")
 
         flame = values.get("flame")
         detected = flame.get("detected") if isinstance(flame, dict) else None
@@ -390,6 +404,32 @@ class DecisionEngine:
                 + ".",
             )
         return True, ""
+
+    @staticmethod
+    def _available_sensor_fields(values: dict[str, Any]) -> list[str]:
+        available: list[str] = []
+        mq2 = values.get("mq2")
+        raw_adc = mq2.get("raw_adc") if isinstance(mq2, dict) else None
+        if (
+            isinstance(raw_adc, int)
+            and not isinstance(raw_adc, bool)
+            and 0 <= raw_adc <= MQ2_CRITICAL_MAX
+        ):
+            available.append("mq2.raw_adc")
+
+        dht22 = values.get("dht22")
+        if isinstance(dht22, dict):
+            temperature = dht22.get("temperature_c")
+            if _finite_number(temperature) and -40 <= temperature <= 80:
+                available.append("dht22.temperature_c")
+            humidity = dht22.get("humidity_percent")
+            if _finite_number(humidity) and 0 <= humidity <= 100:
+                available.append("dht22.humidity_percent")
+
+        flame = values.get("flame")
+        if isinstance(flame, dict) and isinstance(flame.get("detected"), bool):
+            available.append("flame.detected")
+        return available
 
     @staticmethod
     def _event_timestamps(

@@ -450,12 +450,27 @@ class AlertService:
         source = alert["source"]
         source_id = alert["source_id"]
         if source in SENSOR_SOURCES:
-            return any(
-                isinstance(status, dict)
+            matching_status = next((
+                status
+                for status in evaluation.get("sensor_status", [])
+                if isinstance(status, dict)
                 and status.get("device_id") == source_id
                 and status.get("status") == "available"
-                for status in evaluation.get("sensor_status", [])
-            )
+            ), None)
+            if matching_status is None:
+                return False
+
+            required_field = {
+                "temperature": "dht22.temperature_c",
+                "humidity": "dht22.humidity_percent",
+            }.get(alert.get("hazard_category"))
+            if required_field is not None:
+                available_fields = matching_status.get("available_fields")
+                return (
+                    isinstance(available_fields, list)
+                    and required_field in available_fields
+                )
+            return True
         if source == "live_camera":
             return self._explicitly_healthy(source_health, "ai", source_id)
         return self._explicitly_healthy(source_health, "other", source_id)

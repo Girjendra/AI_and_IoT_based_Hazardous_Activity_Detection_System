@@ -13,6 +13,8 @@ from pathlib import Path
 
 from werkzeug.serving import make_server
 
+from Backend.decision_engine.alert_service import AlertService
+from Backend.decision_engine.engine import DecisionEngine
 from Backend.iot_sensor_service import IoTSensorService
 from Backend.iot_source_manager import IoTSourceManager
 
@@ -119,6 +121,10 @@ class IoTRouteTests(unittest.TestCase):
         self.assertEqual(submitted.status_code, 201)
         self.assertEqual(submitted.json["status"], "success")
         self.assertEqual(submitted.json["data"]["source"], "simulated")
+        self.assertEqual(
+            submitted.json["data"]["readings"]["dht22"],
+            {"temperature_c": 24.0, "humidity_percent": 48.0},
+        )
         self.assertIn("received_at", submitted.json["data"])
         self.assertEqual(len(self.pipeline.readings), 1)
 
@@ -130,6 +136,125 @@ class IoTRouteTests(unittest.TestCase):
         status = self.client.get("/api/iot/status")
         self.assertEqual(status.status_code, 200)
         self.assertTrue(status.json["data"]["devices"][0]["online"])
+
+    def test_partial_reading_without_dht22_is_stored_and_sent_to_pipeline(self):
+        self.client.post("/api/iot/source/esp32/connect")
+        payload = make_reading("esp32", "partial-device")
+        del payload["readings"]["dht22"]
+
+        response = self.client.post("/api/iot/readings", json=payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json["data"]["readings"]["mq2"], {"raw_adc": 500})
+        self.assertEqual(response.json["data"]["readings"]["dht22"], {})
+        self.assertEqual(response.json["data"]["readings"]["flame"], {"detected": False, "raw_digital": 1})
+        self.assertEqual(len(self.pipeline.readings), 1)
+
+    def test_partial_dht_fields_are_optional_but_validated_when_present(self):
+        for index, dht22 in enumerate((
+            {"temperature_c": 25.5},
+            {"humidity_percent": 48.5},
+        )):
+            with self.subTest(dht22=dht22):
+                payload = make_reading("simulated", f"partial-dht-device-{index}")
+                payload["readings"]["dht22"] = dht22
+                response = self.client.post("/api/iot/readings", json=payload)
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(response.json["data"]["readings"]["dht22"], dht22)
+
+    def test_invalid_dht_values_or_structure_are_rejected(self):
+        invalid_dht_values = (
+            {"temperature_c": "hot", "humidity_percent": 50},
+            {"temperature_c": float("nan"), "humidity_percent": 50},
+            {"temperature_c": 81, "humidity_percent": 50},
+            {"temperature_c": 25, "humidity_percent": 101},
+            [],
+        )
+        for index, dht22 in enumerate(invalid_dht_values):
+            with self.subTest(dht22=dht22):
+                payload = make_reading("simulated", f"invalid-dht-{index}")
+                payload["readings"]["dht22"] = dht22
+                response = self.client.post("/api/iot/readings", json=payload)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.pipeline.readings, [])
+
+    def test_mq2_and_flame_remain_required(self):
+        for missing_sensor in ("mq2", "flame"):
+            with self.subTest(sensor=missing_sensor):
+                payload = make_reading("simulated", f"missing-{missing_sensor}")
+                del payload["readings"][missing_sensor]
+                response = self.client.post("/api/iot/readings", json=payload)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.pipeline.readings, [])
+
+    def test_decision_engine_evaluates_partial_sensor_hazards_without_dht_alerts(self):
+        timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        reading = {
+            "device_id": "partial-alert-device",
+            "timestamp": timestamp,
+            "source": "esp32",
+            "readings": {
+                "mq2": {"raw_adc": 3200},
+                "flame": {"detected": True, "raw_digital": 0},
+            },
+        }
+
+        evaluation = DecisionEngine().evaluate(
+            sensor_readings=[reading],
+            evaluation_timestamp=timestamp,
+        )
+
+        categories = {hazard["hazard_category"] for hazard in evaluation["detected_hazards"]}
+        self.assertEqual(categories, {"gas", "flame"})
+        self.assertEqual(evaluation["sensor_status"][0]["status"], "available")
+        self.assertEqual(evaluation["validation_issues"], [])
+
+    def test_missing_dht_does_not_clear_dht_alerts_but_valid_other_sensors_remain_usable(self):
+        timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        reading = {
+            "device_id": "partial-alert-device",
+            "timestamp": timestamp,
+            "source": "esp32",
+            "readings": {
+                "mq2": {"raw_adc": 500},
+                "flame": {"detected": False, "raw_digital": 1},
+            },
+        }
+        evaluation = DecisionEngine().evaluate(
+            sensor_readings=[reading],
+            evaluation_timestamp=timestamp,
+        )
+        alert_service = object.__new__(AlertService)
+
+        temperature_alert = {
+            "source": "esp32",
+            "source_id": "partial-alert-device",
+            "hazard_category": "temperature",
+        }
+        gas_alert = {**temperature_alert, "hazard_category": "gas"}
+        self.assertFalse(alert_service._can_resolve(temperature_alert, evaluation, None))
+        self.assertTrue(alert_service._can_resolve(gas_alert, evaluation, None))
+
+    def test_existing_complete_sensor_alert_thresholds_are_unchanged(self):
+        timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        reading = make_reading("esp32", "complete-alert-device")
+        reading["timestamp"] = timestamp
+        reading["readings"].update({
+            "mq2": {"raw_adc": 3200},
+            "dht22": {"temperature_c": 55.0, "humidity_percent": 75.0},
+            "flame": {"detected": False, "raw_digital": 1},
+        })
+
+        evaluation = DecisionEngine().evaluate(
+            sensor_readings=[reading],
+            evaluation_timestamp=timestamp,
+        )
+
+        severities = {
+            hazard["hazard_category"]: hazard["severity"]
+            for hazard in evaluation["detected_hazards"]
+        }
+        self.assertEqual(severities, {"gas": "CRITICAL", "temperature": "CRITICAL", "humidity": "WARNING"})
 
     def test_source_management_routes_gate_simulator_and_confirm_esp32(self):
         accepted_simulated = self.client.post(
