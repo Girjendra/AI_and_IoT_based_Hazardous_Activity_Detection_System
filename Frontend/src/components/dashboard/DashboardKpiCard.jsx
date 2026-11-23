@@ -25,7 +25,7 @@ function DashboardKpiCard({ kpi }) {
       </div>
       <strong>{kpi.value}</strong>
       <p>{kpi.description}</p>
-      <span className="demo-label">{kpi.live ? 'Backend data' : 'Demo data'}</span>
+      <span className="demo-label">{kpi.sourceLabel || 'Backend data'}</span>
     </>
   )
 

@@ -5,6 +5,8 @@ import DashboardPage from './pages/DashboardPage'
 import DevicesPage from './pages/DevicesPage'
 import IncidentsPage from './pages/IncidentsPage'
 import MonitoringPage from './pages/MonitoringPage'
+import DetectionHistoryPage from './pages/DetectionHistoryPage'
+import { BackendHealthProvider } from './api/BackendHealthContext'
 
 const THEME_STORAGE_KEY = 'hazard-dashboard-theme'
 
@@ -26,15 +28,18 @@ function App() {
   }
 
   return (
-    <DashboardLayout theme={theme} onToggleTheme={toggleTheme}>
-      <Routes>
+    <BackendHealthProvider>
+      <DashboardLayout theme={theme} onToggleTheme={toggleTheme}>
+        <Routes>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/detection-history" element={<DetectionHistoryPage />} />
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </DashboardLayout>
+        </Routes>
+      </DashboardLayout>
+    </BackendHealthProvider>
   )
 }
 

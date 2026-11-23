@@ -26,6 +26,8 @@ function IncidentsPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+  const [summaryError, setSummaryError] = useState('')
+  const [lastSuccessful, setLastSuccessful] = useState({ summary: null, alerts: null })
   const refreshRef = useRef(() => {})
   const [selectedAlertId, setSelectedAlertId] = useState(null)
   const [selectedAlert, setSelectedAlert] = useState(null)
@@ -60,7 +62,7 @@ function IncidentsPage() {
       }
 
       try {
-        const [summaryResponse, alertsResponse] = await Promise.all([
+        const [summaryResult, alertsResult] = await Promise.allSettled([
           fetchAlertSummary({ signal: controller.signal }),
           fetchAlerts({
             status: statusFilter,
@@ -72,17 +74,26 @@ function IncidentsPage() {
           return
         }
 
-        setSummary(summaryResponse.data)
-        const nextAlerts = alertsResponse.data?.alerts || []
-        setAlerts(nextAlerts)
-        setSelectedAlert((current) => {
-          if (!current) {
-            return current
-          }
-          const updated = nextAlerts.find((alert) => alert.alert_id === current.alert_id)
-          return updated ? { ...current, ...updated } : current
-        })
-        setError('')
+        if (summaryResult.status === 'fulfilled') {
+          setSummary(summaryResult.value.data)
+          setSummaryError('')
+          setLastSuccessful((current) => ({ ...current, summary: new Date() }))
+        } else if (summaryResult.reason?.name !== 'AbortError') {
+          setSummaryError(summaryResult.reason.message)
+        }
+        if (alertsResult.status === 'fulfilled') {
+          const nextAlerts = alertsResult.value.data?.alerts || []
+          setAlerts(nextAlerts)
+          setSelectedAlert((current) => {
+            if (!current) return current
+            const updated = nextAlerts.find((alert) => alert.alert_id === current.alert_id)
+            return updated ? { ...current, ...updated } : current
+          })
+          setError('')
+          setLastSuccessful((current) => ({ ...current, alerts: new Date() }))
+        } else if (alertsResult.reason?.name !== 'AbortError') {
+          setError(alertsResult.reason.message)
+        }
       } catch (requestError) {
         if (active && requestError.name !== 'AbortError') {
           setError(requestError.message)
@@ -241,22 +252,22 @@ function IncidentsPage() {
       <section className="alert-summary-grid" aria-label="Alert summary">
         <div className="alert-summary-card">
           <span>Total alerts</span>
-          <strong>{renderSummaryValue(summary?.total)}</strong>
+          <strong>{summary ? renderSummaryValue(summary.total) : 'Unavailable'}</strong>
           <ShieldAlert size={18} />
         </div>
         <div className="alert-summary-card">
           <span>Active</span>
-          <strong>{renderSummaryValue(summary?.active)}</strong>
+          <strong>{summary ? renderSummaryValue(summary.active) : 'Unavailable'}</strong>
           <AlertTriangle size={18} />
         </div>
         <div className="alert-summary-card">
           <span>Resolved</span>
-          <strong>{renderSummaryValue(summary?.resolved)}</strong>
+          <strong>{summary ? renderSummaryValue(summary.resolved) : 'Unavailable'}</strong>
           <CheckCircle2 size={18} />
         </div>
         <div className="alert-summary-card">
           <span>Critical</span>
-          <strong>{renderSummaryValue(summary?.by_severity?.CRITICAL)}</strong>
+          <strong>{summary ? renderSummaryValue(summary.by_severity?.CRITICAL) : 'Unavailable'}</strong>
           <Clock3 size={18} />
         </div>
       </section>
@@ -323,8 +334,16 @@ function IncidentsPage() {
           </div>
         )}
 
+        {(summaryError || error) && (
+          <div className="alert-state alert-state-error" role="status">
+            {summaryError && <span>Alert summary update failed: {summaryError}. {lastSuccessful.summary ? 'Showing summary from ' + formatTimestamp(lastSuccessful.summary.toISOString()) + '. ' : 'No successful summary update yet. '}</span>}
+            {error && <span>Alert list update failed: {error}. {lastSuccessful.alerts ? 'Showing alerts from ' + formatTimestamp(lastSuccessful.alerts.toISOString()) + '. ' : 'No successful alert update yet. '}</span>}
+            <span>Previously loaded data is retained.</span>
+          </div>
+        )}
+
         {loading && <div className="alert-state">Loading alerts…</div>}
-        {!loading && error && (
+        {!loading && error && alerts.length === 0 && !lastSuccessful.alerts && (
           <div className="alert-state alert-state-error" role="alert">
             <AlertTriangle size={18} />
             <span>{error}</span>
@@ -339,7 +358,7 @@ function IncidentsPage() {
             <span>No alerts match the selected filters.</span>
           </div>
         )}
-        {!loading && !error && alerts.length > 0 && (
+        {!loading && alerts.length > 0 && (
           <div className="alert-list">
             {alerts.map((alert) => (
               <div className="alert-list-entry" key={alert.alert_id}>

@@ -17,23 +17,38 @@ function HazardTooltip({ active, payload, label }) {
   return (
     <div className="chart-tooltip">
       <strong>{label}</strong>
-      <span>{payload[0].value} demo detections</span>
+      <span>{payload[0].value} persisted detections</span>
     </div>
   )
 }
 
-function HazardDistributionChart({ data }) {
+function HazardDistributionChart({ data, loading = false, error = '', staleMessage = '' }) {
   return (
     <section className="dashboard-panel chart-panel">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">Demo data · not live</p>
-          <h2>Hazard distribution</h2>
+          <p className="eyebrow">Persisted AI event data</p>
+          <h2>Persisted Detections by Class</h2>
         </div>
-        <span className="panel-caption">Six trained classes</span>
+        <span className="panel-caption">Stored detections by class</span>
       </div>
-      <div className="chart-legend-note">Detection count by hazard class</div>
-      <div className="hazard-chart">
+      <div className="chart-legend-note">Counts of individual detections successfully stored in the database.</div>
+      {loading && data.length === 0 ? (
+        <div className="alert-state" role="status">Loading persisted detection summary…</div>
+      ) : error && data.length === 0 ? (
+        <div className="alert-state alert-state-error" role="alert">
+          {staleMessage || `Detection summary unavailable: ${error}`}
+        </div>
+      ) : !error && data.length === 0 ? (
+        <div className="alert-state" role="status">No persisted detections are available.</div>
+      ) : (
+        <>
+          {error && (
+            <div className="alert-state alert-state-error" role="status">
+              {staleMessage || `Detection summary update failed: ${error}`}
+            </div>
+          )}
+          <div className="hazard-chart">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 12, right: 8, left: -18, bottom: 4 }}>
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
@@ -64,7 +79,9 @@ function HazardDistributionChart({ data }) {
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   )
 }

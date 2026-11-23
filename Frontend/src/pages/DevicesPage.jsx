@@ -1,4 +1,4 @@
-import {
+﻿import {
   Boxes,
   CheckCircle2,
   CircleAlert,
@@ -17,6 +17,31 @@ import {
   stopIoTSimulator,
 } from '../api/iot'
 
+function sensorStatusFromReading(reading) {
+  const values = reading?.readings || {}
+  const receivedAt = reading?.received_at || reading?.timestamp || null
+  const statusFor = (value, valid, message = null) => ({
+    state: !valid ? 'unavailable' : message ? 'error' : 'available',
+    value: valid ? value : null,
+    last_valid_at: valid ? receivedAt : null,
+    current_reading_available: valid,
+    message,
+  })
+  const rawAdc = values.mq2?.raw_adc
+  const mq2Valid = Number.isInteger(rawAdc) && rawAdc >= 0 && rawAdc <= 4095
+  const dht = values.dht22 || {}
+  const temperature = dht.temperature_c
+  const humidity = dht.humidity_percent
+  return {
+    mq2: statusFor(rawAdc, mq2Valid, rawAdc === 0
+      ? 'MQ-2 ADC is at zero; inspect its signal and power path. This does not confirm physical disconnection.'
+      : null),
+    temperature: statusFor(temperature, typeof temperature === 'number' && Number.isFinite(temperature)),
+    humidity: statusFor(humidity, typeof humidity === 'number' && Number.isFinite(humidity)),
+    flame: statusFor(values.flame?.detected, typeof values.flame?.detected === 'boolean'),
+  }
+}
+
 function DevicesPage() {
   const [devices, setDevices] = useState([])
   const [loading, setLoading] = useState(true)
@@ -24,9 +49,45 @@ function DevicesPage() {
   const [error, setError] = useState('')
   const [sourceStatus, setSourceStatus] = useState(null)
   const [sourceError, setSourceError] = useState('')
+  const [serviceErrors, setServiceErrors] = useState({})
+  const [lastSuccess, setLastSuccess] = useState({})
   const [sourceAction, setSourceAction] = useState('')
   const [sourceFeedback, setSourceFeedback] = useState(null)
   const refreshRef = useRef(() => {})
+
+  const sensorStateLabel = (sensor) => ({
+    available: 'Data Available',
+    unavailable: 'Sensor Unavailable',
+    error: 'Sensor Error',
+    stale: 'Stale Reading',
+  })[sensor?.state] || 'Sensor Unavailable'
+
+  const sensorCondition = (name, value, state) => {
+    if (state !== 'available') return ''
+    if (name === 'mq2') return value <= 1599 ? 'Normal' : value <= 2999 ? 'Warning' : 'Critical'
+    if (name === 'temperature') return value < 40 ? 'Normal' : value < 50 ? 'Warning' : 'Critical'
+    if (name === 'humidity') return value < 30 || value > 70 ? 'Warning' : 'Normal'
+    if (name === 'flame') return value ? 'Critical' : 'Normal'
+    return ''
+  }
+
+  const sensorReadingStatus = (sensors, name, value) => {
+    const sensor = sensors?.[name]
+    const condition = sensorCondition(name, value, sensor?.state)
+    return (
+      <>
+        <small className={'sensor-data-status ' + (sensor?.state || 'unavailable')}>
+          {sensorStateLabel(sensor)}{condition ? ' - ' + condition : ''}
+        </small>
+        <small>
+          {sensor?.last_valid_at
+            ? 'Last valid: ' + formatTimestamp(sensor.last_valid_at)
+            : 'No valid reading recorded'}
+        </small>
+        {sensor?.message && <small>{sensor.message}</small>}
+      </>
+    )
+  }
 
   useEffect(() => {
     let active = true
@@ -62,51 +123,54 @@ function DevicesPage() {
         if (!active) {
           return
         }
-        if (readingsResult.status === 'rejected') {
-          throw readingsResult.reason
-        }
-        if (statusResult.status === 'rejected') {
-          throw statusResult.reason
-        }
-
-        const readings = readingsResult.value.data?.readings || []
-        const statuses = statusResult.value.data?.devices || []
+        const readings = readingsResult.status === 'fulfilled'
+          ? readingsResult.value.data?.readings || [] : []
+        const statuses = statusResult.status === 'fulfilled'
+          ? statusResult.value.data?.devices || [] : []
         if (sourceResult.status === 'fulfilled') {
           setSourceStatus(sourceResult.value.data)
           setSourceError('')
+          setLastSuccess((current) => ({ ...current, source: new Date() }))
         } else {
-          setSourceStatus(null)
           setSourceError(sourceResult.reason.message)
         }
+        if (readingsResult.status === 'fulfilled') {
+          setLastSuccess((current) => ({ ...current, readings: new Date() }))
+        }
+        if (statusResult.status === 'fulfilled') {
+          setLastSuccess((current) => ({ ...current, status: new Date() }))
+        }
+        setServiceErrors({
+          readings: readingsResult.status === 'rejected' ? readingsResult.reason.message : '',
+          status: statusResult.status === 'rejected' ? statusResult.reason.message : '',
+        })
         const statusByDevice = new Map(statuses.map((status) => [status.device_id, status]))
         const readingByDevice = new Map(readings.map((reading) => [reading.device_id, reading]))
         const deviceIds = [...new Set([...readingByDevice.keys(), ...statusByDevice.keys()])]
 
-        setDevices(deviceIds.map((deviceId) => {
+        if (readingsResult.status === 'fulfilled' || statusResult.status === 'fulfilled') {
+          setDevices(deviceIds.map((deviceId) => {
           const reading = readingByDevice.get(deviceId)
           const status = statusByDevice.get(deviceId)
           const latestReading = reading || status?.latest_reading
-          const isComplete = Boolean(
-            latestReading
-            && latestReading.readings
-            && latestReading.readings.mq2
-            && latestReading.readings.dht22
-            && latestReading.readings.flame,
-          )
           const hasOnlineStatus = status && typeof status.online === 'boolean'
           return {
             deviceId,
             source: reading?.source || status?.source || latestReading?.source,
-            status: !isComplete || !hasOnlineStatus
+            status: !hasOnlineStatus
               ? 'unavailable'
               : status.online === true
                 ? 'available'
                 : 'stale',
             reading: latestReading,
+              sensors: status?.sensors || sensorStatusFromReading(latestReading),
             lastSeen: reading?.timestamp || latestReading?.timestamp || status?.last_seen,
           }
-        }))
-        setError('')
+          }))
+        }
+        setError(readingsResult.status === 'rejected' && statusResult.status === 'rejected'
+          ? readingsResult.reason.message || statusResult.reason.message
+          : '')
       } catch (requestError) {
         if (active && requestError.name !== 'AbortError') {
           setError(requestError.message)
@@ -150,9 +214,9 @@ function DevicesPage() {
   )
 
   const statusLabel = {
-    available: 'Available',
-    stale: 'Stale',
-    unavailable: 'Unavailable',
+    available: 'Online',
+    stale: 'Offline',
+    unavailable: 'Status unavailable',
   }
 
   const sourceLabel = (source) => {
@@ -193,7 +257,7 @@ function DevicesPage() {
         <div>
           <p className="eyebrow">Connected equipment</p>
           <h2>Devices &amp; sensors</h2>
-          <p>Review the latest readings and backend-reported status for connected safety devices.</p>
+          <p>Review recent sensor data and per-sensor freshness. Reading status cannot prove physical disconnection; a zero MQ-2 ADC is flagged for signal-path inspection.</p>
         </div>
         <button
           className="secondary-action"
@@ -273,7 +337,18 @@ function DevicesPage() {
       </section>
 
       {loading && <div className="devices-state">Loading sensor readings…</div>}
-      {!loading && error && (
+      {!loading && Object.values(serviceErrors).some(Boolean) && (
+        <div className="devices-state devices-state-error" role="status">
+          One or more sensor services failed to update. Showing the latest successfully retrieved data.
+          {Object.entries(serviceErrors).filter(([, message]) => message).map(([service, message]) => (
+            <span key={service}> {service}: {message}</span>
+          ))}
+          {Object.values(lastSuccess).some(Boolean) && (
+            <span> Last success: {formatTimestamp(Object.values(lastSuccess).filter(Boolean).sort((a, b) => b - a)[0].toISOString())}.</span>
+          )}
+        </div>
+      )}
+      {!loading && error && devices.length === 0 && (
         <div className="devices-state devices-state-error" role="alert">
           <CircleAlert size={18} />
           <span>{error}</span>
@@ -288,10 +363,16 @@ function DevicesPage() {
           <span>No sensor readings are available yet.</span>
         </div>
       )}
-      {!loading && !error && devices.length > 0 && (
+      {!loading && devices.length > 0 && (
         <section className="device-grid" aria-label="Connected devices">
           {devices.map((device) => {
             const values = device.reading?.readings
+            const latestSensorValues = {
+              mq2: device.sensors?.mq2?.value ?? values?.mq2?.raw_adc,
+              temperature: device.sensors?.temperature?.value ?? values?.dht22?.temperature_c,
+              humidity: device.sensors?.humidity?.value ?? values?.dht22?.humidity_percent,
+              flame: device.sensors?.flame?.value ?? values?.flame?.detected,
+            }
             return (
               <article className="device-card dashboard-panel" key={device.deviceId}>
                 <div className="device-card-heading">
@@ -311,21 +392,25 @@ function DevicesPage() {
                 <div className="sensor-reading-grid">
                   <div className="sensor-reading">
                     <span><Boxes size={14} /> MQ-2 raw ADC</span>
-                    <strong>{formatValue(values?.mq2?.raw_adc)}</strong>
+                    <strong>{formatValue(latestSensorValues.mq2)}</strong>
+                    {sensorReadingStatus(device.sensors, 'mq2', latestSensorValues.mq2)}
                   </div>
                   <div className="sensor-reading">
                     <span><Thermometer size={14} /> Temperature</span>
-                    <strong>{formatValue(values?.dht22?.temperature_c, ' °C')}</strong>
+                    <strong>{formatValue(latestSensorValues.temperature, ' °C')}</strong>
+                    {sensorReadingStatus(device.sensors, 'temperature', latestSensorValues.temperature)}
                   </div>
                   <div className="sensor-reading">
                     <span><Droplets size={14} /> Humidity</span>
-                    <strong>{formatValue(values?.dht22?.humidity_percent, ' %')}</strong>
+                    <strong>{formatValue(latestSensorValues.humidity, ' %')}</strong>
+                    {sensorReadingStatus(device.sensors, 'humidity', latestSensorValues.humidity)}
                   </div>
                   <div className="sensor-reading">
                     <span><Flame size={14} /> Flame sensor</span>
                     <strong className={values?.flame?.detected ? 'sensor-danger' : 'sensor-clear'}>
-                      {values?.flame?.detected === true ? 'Detected' : values?.flame?.detected === false ? 'Clear' : '—'}
+                      {latestSensorValues.flame === true ? 'Detected' : latestSensorValues.flame === false ? 'Clear' : '—'}
                     </strong>
+                    {sensorReadingStatus(device.sensors, 'flame', latestSensorValues.flame)}
                   </div>
                 </div>
 

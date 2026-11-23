@@ -1,13 +1,13 @@
 import { ArrowUpRight, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-function RecentIncidents({ incidents, live = false, loading = false, error = '' }) {
+function RecentIncidents({ incidents, loading = false, error = '' }) {
   return (
     <section className="dashboard-panel incidents-panel">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">{live ? 'Backend data · fetched on load and refresh' : 'Demo data · not live'}</p>
-          <h2>Recent incidents</h2>
+          <p className="eyebrow">Grouped backend alert records · occurrences are aggregated</p>
+          <h2>Recent alert records</h2>
         </div>
         <Link className="view-all-link" to="/incidents">
           View all <ArrowUpRight size={15} />
