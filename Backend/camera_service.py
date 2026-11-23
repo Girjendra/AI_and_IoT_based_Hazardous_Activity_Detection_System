@@ -7,6 +7,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from AI_Model.inference.camera_inference import CameraInference
+from .ai_detection_event_service import (
+    DEFAULT_EVENT_QUEUE_SIZE,
+    AIDetectionEventService,
+    AIDetectionEventWriter,
+    ai_detection_event_service,
+)
 from .ai_detection_events import LatestDetectionEventStore, new_event_id, utc_timestamp
 from .decision_engine.pipeline import DecisionPipeline, decision_pipeline
 
@@ -27,7 +33,12 @@ class _CameraSession:
 class CameraService:
     """Own one OpenCV capture loop and expose its latest annotated frame."""
 
-    def __init__(self, pipeline: DecisionPipeline | None = None) -> None:
+    def __init__(
+        self,
+        pipeline: DecisionPipeline | None = None,
+        event_service: AIDetectionEventService | None = None,
+        event_queue_size: int = DEFAULT_EVENT_QUEUE_SIZE,
+    ) -> None:
         self._lock = threading.RLock()
         self._frame_condition = threading.Condition(self._lock)
         self._session: _CameraSession | None = None
@@ -43,6 +54,10 @@ class CameraService:
         self._last_error: str | None = None
         self._detection_events = LatestDetectionEventStore()
         self._decision_pipeline = pipeline or decision_pipeline
+        self._event_writer = AIDetectionEventWriter(
+            event_service or ai_detection_event_service,
+            max_queue_size=event_queue_size,
+        )
 
     def start(self, camera_index: int = 0) -> dict[str, Any]:
         if not isinstance(camera_index, int) or isinstance(camera_index, bool) or camera_index < 0:
@@ -149,6 +164,8 @@ class CameraService:
             self._discard_terminated_session_locked()
             session = self._session
             if session is None:
+                if not self._event_writer.flush():
+                    LOGGER.warning("AI detection event queue did not drain before camera stop returned")
                 return self.status()["data"] | {"already_stopped": True}
             session.stop_event.set()
             self._frame_condition.notify_all()
@@ -164,7 +181,10 @@ class CameraService:
                     "the camera remains owned by the capture thread."
                 )
             self._discard_terminated_session_locked()
-            return self.status()["data"]
+            data = self.status()["data"]
+        if not self._event_writer.flush():
+            LOGGER.warning("AI detection event queue did not drain before camera stop returned")
+        return data
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -229,7 +249,14 @@ class CameraService:
                     self._frame_condition.wait(timeout=remaining)
 
     def shutdown(self) -> None:
-        self.stop()
+        try:
+            self.stop()
+        finally:
+            self._event_writer.close()
+
+    def flush_detection_events(self, timeout: float = 5.0) -> bool:
+        """Wait for queued persisted events before a history-management operation."""
+        return self._event_writer.flush(timeout=timeout)
 
     def _get_inference(self) -> CameraInference:
         if self._inference is None:
@@ -296,6 +323,8 @@ class CameraService:
                     elapsed = now - self._started_at if self._started_at else 0.0
                     self._processing_fps = self._processed_frames / elapsed if elapsed > 0 else 0.0
                     self._frame_condition.notify_all()
+                if detections:
+                    self._event_writer.enqueue(event)
                 try:
                     self._decision_pipeline.ingest_camera_event(event)
                 except (OSError, RuntimeError, TypeError, ValueError):
