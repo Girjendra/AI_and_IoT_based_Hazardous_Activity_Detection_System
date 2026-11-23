@@ -27,11 +27,23 @@ unsigned long lastTelemetryMs = 0;
 unsigned long lastWiFiRetryMs = 0;
 unsigned long wifiAttemptStartedMs = 0;
 unsigned long lastPortalAttemptMs = 0;
+unsigned long lastActuatorPollMs = 0;
+unsigned long lastActuatorResponseMs = 0;
+unsigned long actuatorStateStartedMs = 0;
+unsigned long manualOutputOverrideUntilMs = 0;
 bool ntpConfigured = false;
 bool configurationPortalActive = false;
 bool configurationRoutesRegistered = false;
 bool closePortalWhenConnected = false;
 bool applySavedNetworkConfiguration = false;
+bool actuatorStateKnown = false;
+bool actuatorCommunicationFailureReported = false;
+bool physicalRedLed = false;
+bool physicalYellowLed = false;
+bool physicalGreenLed = false;
+bool physicalBuzzer = false;
+String currentActuatorSeverity = "UNKNOWN";
+String currentActuatorStateId;
 
 struct NetworkConfiguration {
     String ssid;
@@ -48,11 +60,47 @@ constexpr unsigned long WIFI_RETRY_INTERVAL_MS = 10000UL;
 constexpr unsigned long WIFI_CONFIGURATION_TIMEOUT_MS = 20000UL;
 constexpr uint16_t HTTP_CONNECT_TIMEOUT_MS = 1500;
 constexpr uint16_t HTTP_RESPONSE_TIMEOUT_MS = 1500;
+constexpr unsigned long ACTUATOR_POLL_INTERVAL_MS = 1000UL;
+constexpr unsigned long ACTUATOR_STATE_STALE_MS = 5000UL;
+constexpr uint16_t ACTUATOR_HTTP_TIMEOUT_MS = 500;
+constexpr unsigned long MANUAL_OUTPUT_OVERRIDE_MS = 3000UL;
 constexpr time_t MIN_VALID_UNIX_TIME = 1704067200;  // 2024-01-01 UTC
 constexpr char DEVICE_ID[] = "esp32-main";
 constexpr char CONFIGURATION_AP_SSID[] = "HazardDetector-Setup";
 constexpr char CONFIGURATION_AP_IP[] = "192.168.4.1";
 char readingsEndpoint[128] = {};
+char actuatorStateEndpoint[128] = {};
+}
+
+void setRedLedOutput(bool on) {
+    if (physicalRedLed == on) return;
+    outputs.setRedLed(on);
+    physicalRedLed = on;
+}
+
+void setYellowLedOutput(bool on) {
+    if (physicalYellowLed == on) return;
+    outputs.setYellowLed(on);
+    physicalYellowLed = on;
+}
+
+void setGreenLedOutput(bool on) {
+    if (physicalGreenLed == on) return;
+    outputs.setGreenLed(on);
+    physicalGreenLed = on;
+}
+
+void setBuzzerOutput(bool on) {
+    if (physicalBuzzer == on) return;
+    outputs.setBuzzer(on);
+    physicalBuzzer = on;
+}
+
+void setAllOutputsOff() {
+    setRedLedOutput(false);
+    setYellowLedOutput(false);
+    setGreenLedOutput(false);
+    setBuzzerOutput(false);
 }
 
 void printDiagnostics() {
@@ -106,20 +154,33 @@ void handleSerialCommand() {
         startConfigurationPortal();
         return;
     }
-    if (normalized == "red on") outputs.setRedLed(true);
-    else if (normalized == "red off") outputs.setRedLed(false);
-    else if (normalized == "yellow on") outputs.setYellowLed(true);
-    else if (normalized == "yellow off") outputs.setYellowLed(false);
-    else if (normalized == "green on") outputs.setGreenLed(true);
-    else if (normalized == "green off") outputs.setGreenLed(false);
-    else if (normalized == "buzzer on") outputs.setBuzzer(true);
-    else if (normalized == "buzzer off") outputs.setBuzzer(false);
-    else if (normalized == "all off") outputs.allOff();
-    else {
+    const bool outputCommand =
+        normalized == "red on" || normalized == "red off" ||
+        normalized == "yellow on" || normalized == "yellow off" ||
+        normalized == "green on" || normalized == "green off" ||
+        normalized == "buzzer on" || normalized == "buzzer off" ||
+        normalized == "all off";
+    if (!outputCommand) {
         Serial.println("Commands: red/yellow/green on|off, buzzer on|off, all off, wifi config");
         return;
     }
-    Serial.printf("Applied command: %s\n", normalized.c_str());
+    if (!actuatorStateKnown || currentActuatorSeverity != "NORMAL") {
+        Serial.println("Manual output test refused: backend state is unknown or an alert is active.");
+        return;
+    }
+
+    if (normalized == "red on") setRedLedOutput(true);
+    else if (normalized == "red off") setRedLedOutput(false);
+    else if (normalized == "yellow on") setYellowLedOutput(true);
+    else if (normalized == "yellow off") setYellowLedOutput(false);
+    else if (normalized == "green on") setGreenLedOutput(true);
+    else if (normalized == "green off") setGreenLedOutput(false);
+    else if (normalized == "buzzer on") setBuzzerOutput(true);
+    else if (normalized == "buzzer off") setBuzzerOutput(false);
+    else setAllOutputsOff();
+    manualOutputOverrideUntilMs = millis() + MANUAL_OUTPUT_OVERRIDE_MS;
+    Serial.printf("Applied command: %s (3-second diagnostic override; auto alerts remain enabled).\n",
+                  normalized.c_str());
 }
 
 bool isValidIPv4(const String& value) {
@@ -189,6 +250,11 @@ void updateReadingsEndpoint() {
     snprintf(readingsEndpoint,
              sizeof(readingsEndpoint),
              "http://%s:%u/api/iot/readings",
+             networkConfiguration.backendIp.c_str(),
+             static_cast<unsigned int>(networkConfiguration.backendPort));
+    snprintf(actuatorStateEndpoint,
+             sizeof(actuatorStateEndpoint),
+             "http://%s:%u/api/iot/actuator-state",
              networkConfiguration.backendIp.c_str(),
              static_cast<unsigned int>(networkConfiguration.backendPort));
 }
@@ -354,6 +420,139 @@ void maintainWiFi() {
     }
 }
 
+bool jsonStringField(const String& json, const char* field, String& value) {
+    String key = "\"";
+    key += field;
+    key += "\"";
+    const int keyIndex = json.indexOf(key);
+    if (keyIndex < 0) return false;
+    const int colonIndex = json.indexOf(':', keyIndex + key.length());
+    if (colonIndex < 0) return false;
+    const int quoteIndex = json.indexOf('"', colonIndex + 1);
+    if (quoteIndex < 0) return false;
+    const int endQuoteIndex = json.indexOf('"', quoteIndex + 1);
+    if (endQuoteIndex < 0) return false;
+    value = json.substring(quoteIndex + 1, endQuoteIndex);
+    return true;
+}
+
+void applyActuatorSeverity(const String& severity, const String& stateId, unsigned long nowMs) {
+    const bool changed = !actuatorStateKnown ||
+                         currentActuatorStateId != stateId ||
+                         currentActuatorSeverity != severity;
+    actuatorStateKnown = true;
+    if (!changed) return;
+
+    currentActuatorSeverity = severity;
+    currentActuatorStateId = stateId;
+    actuatorStateStartedMs = nowMs;
+    manualOutputOverrideUntilMs = 0;
+    setAllOutputsOff();
+    if (severity == "NORMAL") setGreenLedOutput(true);
+    Serial.printf("Automatic actuator state: %s (%s).\n",
+                  severity.c_str(),
+                  stateId.c_str());
+}
+
+void markActuatorStateUnavailable() {
+    const bool wasKnown = actuatorStateKnown;
+    actuatorStateKnown = false;
+    currentActuatorSeverity = "UNKNOWN";
+    currentActuatorStateId = "";
+    manualOutputOverrideUntilMs = 0;
+    setAllOutputsOff();
+    if (!actuatorCommunicationFailureReported) {
+        Serial.println(wasKnown
+            ? "Backend actuator state unavailable; outputs are OFF and alert status is UNKNOWN."
+            : "No valid backend actuator state; outputs remain OFF and alert status is UNKNOWN.");
+        actuatorCommunicationFailureReported = true;
+    }
+}
+
+void pollActuatorState() {
+    if (WiFi.status() != WL_CONNECTED || actuatorStateEndpoint[0] == '\0') return;
+
+    WiFiClient client;
+    HTTPClient http;
+    http.setConnectTimeout(ACTUATOR_HTTP_TIMEOUT_MS);
+    http.setTimeout(ACTUATOR_HTTP_TIMEOUT_MS);
+    if (!http.begin(client, actuatorStateEndpoint)) {
+        markActuatorStateUnavailable();
+        return;
+    }
+
+    const int responseCode = http.GET();
+    String response;
+    if (responseCode == HTTP_CODE_OK) response = http.getString();
+    http.end();
+
+    String status;
+    String severity;
+    String stateId;
+    const bool validResponse =
+        responseCode == HTTP_CODE_OK &&
+        jsonStringField(response, "status", status) &&
+        status == "success" &&
+        jsonStringField(response, "severity", severity) &&
+        jsonStringField(response, "state_id", stateId) &&
+        (severity == "NORMAL" || severity == "WARNING" || severity == "CRITICAL") &&
+        stateId == String("actuator-v1-") + severity;
+    if (!validResponse) {
+        if (!actuatorCommunicationFailureReported) {
+            Serial.printf("Actuator state poll failed (HTTP %d or invalid response).\n", responseCode);
+        }
+        markActuatorStateUnavailable();
+        return;
+    }
+
+    const unsigned long nowMs = millis();
+    lastActuatorResponseMs = nowMs;
+    actuatorCommunicationFailureReported = false;
+    applyActuatorSeverity(severity, stateId, nowMs);
+}
+
+void updateAlertOutputPattern(unsigned long nowMs) {
+    if (!actuatorStateKnown) return;
+    if (static_cast<int32_t>(manualOutputOverrideUntilMs - nowMs) > 0) return;
+    manualOutputOverrideUntilMs = 0;
+
+    if (currentActuatorSeverity == "NORMAL") {
+        setRedLedOutput(false);
+        setYellowLedOutput(false);
+        setGreenLedOutput(true);
+        setBuzzerOutput(false);
+        return;
+    }
+
+    const unsigned long elapsedMs = nowMs - actuatorStateStartedMs;
+    if (currentActuatorSeverity == "WARNING") {
+        setGreenLedOutput(false);
+        setRedLedOutput(false);
+        setYellowLedOutput((elapsedMs / 500UL) % 2UL == 0UL);
+        setBuzzerOutput(elapsedMs % 1200UL < 150UL);
+        return;
+    }
+
+    setGreenLedOutput(false);
+    setYellowLedOutput(false);
+    setRedLedOutput(elapsedMs % 500UL < 250UL);
+    setBuzzerOutput(elapsedMs % 240UL < 120UL);
+}
+
+void checkActuatorStateFreshness(unsigned long nowMs) {
+    if (actuatorStateKnown &&
+        (WiFi.status() != WL_CONNECTED ||
+         nowMs - lastActuatorResponseMs > ACTUATOR_STATE_STALE_MS)) {
+        markActuatorStateUnavailable();
+    } else if (!actuatorStateKnown &&
+               nowMs - lastActuatorResponseMs > ACTUATOR_STATE_STALE_MS &&
+               !actuatorCommunicationFailureReported) {
+        setAllOutputsOff();
+        Serial.println("No current backend actuator state; outputs are OFF and alert status is UNKNOWN.");
+        actuatorCommunicationFailureReported = true;
+    }
+}
+
 bool makeUtcTimestamp(char* timestamp, size_t capacity) {
     const time_t now = time(nullptr);
     if (now < MIN_VALID_UNIX_TIME) {
@@ -468,9 +667,13 @@ void setup() {
     Serial.println("ESP32 GPIO and sensor interfaces initialized.");
     Serial.println("MQ-2 reports raw ADC and non-calibrated voltage estimates only; no PPM is calculated.");
     Serial.println("ADC/AO voltages and warm-up are estimates/indications, not proof of readiness.");
-    Serial.println("Outputs are initialized OFF. Type 'all off' or an individual output command.");
+    Serial.println("Outputs start OFF until Flask provides the current active-alert state.");
+    Serial.println("Automatic actuator polling uses /api/iot/actuator-state every 1 second.");
+    Serial.println("Manual output commands are allowed only in confirmed NORMAL state and expire after 3 seconds.");
     printDiagnostics();
     beginWiFi();
+    lastActuatorResponseMs = millis();
+    lastActuatorPollMs = millis() - ACTUATOR_POLL_INTERVAL_MS;
     Serial.println("To change Wi-Fi or backend settings later, enter 'wifi config' in Serial Monitor.");
 }
 
@@ -485,6 +688,14 @@ void loop() {
         beginConfiguredWiFi();
     }
     maintainWiFi();
+
+    const unsigned long actuatorNowMs = millis();
+    if (actuatorNowMs - lastActuatorPollMs >= ACTUATOR_POLL_INTERVAL_MS) {
+        lastActuatorPollMs = actuatorNowMs;
+        pollActuatorState();
+    }
+    checkActuatorStateFreshness(millis());
+    updateAlertOutputPattern(millis());
 
     if (nowMs - lastDiagnosticsMs >= FirmwareConfig::DIAGNOSTIC_INTERVAL_MS) {
         lastDiagnosticsMs = nowMs;
