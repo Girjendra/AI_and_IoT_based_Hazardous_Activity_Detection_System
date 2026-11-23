@@ -45,6 +45,7 @@ def create_app():
 
 app = create_app()
 atexit.register(iot_source_manager.shutdown)
+atexit.register(camera_service.shutdown)
 
 
 if __name__ == "__main__":

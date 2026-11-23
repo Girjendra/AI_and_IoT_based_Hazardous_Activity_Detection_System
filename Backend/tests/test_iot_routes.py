@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import atexit
 import json
+import os
 import sqlite3
 import subprocess
 import tempfile
@@ -12,16 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from werkzeug.serving import make_server
-
-from Backend.decision_engine.alert_service import AlertService
-from Backend.decision_engine.engine import DecisionEngine
-from Backend.iot_sensor_service import IoTSensorService
-from Backend.iot_source_manager import IoTSourceManager
-
+from unittest.mock import patch
 
 # Importing the routes package creates the shared AlertService. Redirect only
 # that initialization in this test process so no route test touches user data.
 _isolated_database_dir = tempfile.TemporaryDirectory(prefix="iot-route-tests-")
+atexit.register(_isolated_database_dir.cleanup)
 _original_sqlite_connect = sqlite3.connect
 _runtime_database = (Path(__file__).resolve().parents[1] / "data" / "industrial_safety.db").resolve()
 
@@ -38,8 +36,13 @@ def _isolated_connect(database, *args, **kwargs):
 
 sqlite3.connect = _isolated_connect
 try:
+    from Backend.iot_sensor_service import IoTSensorService
+    from Backend.iot_source_manager import IoTSourceManager
+    from Backend.decision_engine.alert_service import AlertService
+    from Backend.decision_engine.engine import DecisionEngine
     from Backend.app import app as backend_app
     from Backend.routes import iot_routes
+    from Backend.routes import dev_routes
 finally:
     sqlite3.connect = _original_sqlite_connect
 
@@ -84,7 +87,17 @@ class FakeProcess:
 
 class IoTRouteTests(unittest.TestCase):
     def setUp(self):
-        self.sensor_service = IoTSensorService()
+        self.sensor_database_dir = tempfile.TemporaryDirectory(prefix="iot-sensor-route-db-")
+        self.sensor_database_path = Path(self.sensor_database_dir.name) / "sensor-readings.db"
+        self.sensor_service = IoTSensorService(database_path=self.sensor_database_path)
+        self.alert_database_dir = tempfile.TemporaryDirectory(prefix="iot-actuator-alert-db-")
+        self.alert_service = AlertService(
+            database_path=Path(self.alert_database_dir.name) / "alerts.db"
+        )
+        self.original_alert_service = iot_routes.alert_service
+        self.original_dev_alert_service = dev_routes.alert_service
+        iot_routes.alert_service = self.alert_service
+        dev_routes.alert_service = self.alert_service
         self.source_manager = IoTSourceManager(
             self.sensor_service,
             startup_check_seconds=0,
@@ -98,6 +111,208 @@ class IoTRouteTests(unittest.TestCase):
 
     def tearDown(self):
         self.source_manager.shutdown()
+        self.sensor_database_dir.cleanup()
+        self.alert_database_dir.cleanup()
+        iot_routes.alert_service = self.original_alert_service
+        dev_routes.alert_service = self.original_dev_alert_service
+
+    @staticmethod
+    def actuator_test_env(enabled="true", token="local-test-secret"):
+        return patch.dict(os.environ, {
+            "ENABLE_ACTUATOR_TEST_ENDPOINT": enabled,
+            "ACTUATOR_TEST_TOKEN": token,
+        }, clear=True)
+
+    def post_actuator_test(self, body, token="local-test-secret"):
+        return self.client.post(
+            "/api/dev/actuator-test-alert",
+            json=body,
+            headers={"X-Actuator-Test-Token": token} if token is not None else {},
+        )
+
+    def test_actuator_test_endpoint_is_disabled_by_default(self):
+        with patch.dict(os.environ, {}, clear=True):
+            response = self.post_actuator_test({"action": "create", "severity": "WARNING"})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.alert_service.get_active_alerts(), [])
+
+    def test_actuator_test_endpoint_rejects_missing_and_invalid_tokens(self):
+        with self.actuator_test_env():
+            missing = self.post_actuator_test({"action": "create", "severity": "WARNING"}, token=None)
+            invalid = self.post_actuator_test({"action": "create", "severity": "WARNING"}, token="wrong")
+        self.assertEqual(missing.status_code, 403)
+        self.assertEqual(invalid.status_code, 403)
+        self.assertEqual(self.alert_service.get_active_alerts(), [])
+
+    def test_actuator_test_endpoint_creates_warning_and_critical_alerts(self):
+        with self.actuator_test_env():
+            for severity in ("WARNING", "CRITICAL"):
+                with self.subTest(severity=severity):
+                    response = self.post_actuator_test({"action": "create", "severity": severity})
+                    self.assertEqual(response.status_code, 201)
+                    self.assertEqual(response.json["data"]["severity"], severity)
+                    self.assertEqual(response.json["data"]["status"], "active")
+                    self.assertTrue(response.json["data"]["test_id"])
+        active_tests = [
+            alert for alert in self.alert_service.get_active_alerts()
+            if alert.get("source") == "actuator_test"
+        ]
+        self.assertEqual({alert["severity"] for alert in active_tests}, {"WARNING", "CRITICAL"})
+
+    def test_actuator_test_alert_can_be_resolved_by_its_test_id(self):
+        with self.actuator_test_env():
+            warning = self.post_actuator_test({"action": "create", "severity": "WARNING"})
+            critical = self.post_actuator_test({"action": "create", "severity": "CRITICAL"})
+            warning_id = warning.json["data"]["test_id"]
+            critical_id = critical.json["data"]["test_id"]
+
+            state = self.client.get("/api/iot/actuator-state")
+            self.assertEqual(state.json["data"]["severity"], "CRITICAL")
+
+            resolved = self.post_actuator_test({"action": "resolve", "test_id": critical_id})
+            state_after_critical = self.client.get("/api/iot/actuator-state")
+            remaining = self.alert_service.get_active_alerts()
+
+            self.assertEqual(state_after_critical.json["data"]["severity"], "WARNING")
+            self.assertTrue(any(alert.get("source_id", "").endswith(warning_id) for alert in remaining))
+            self.assertFalse(any(alert.get("source_id", "").endswith(critical_id) for alert in remaining))
+
+            resolved_warning = self.post_actuator_test({"action": "resolve", "test_id": warning_id})
+            state_after_all = self.client.get("/api/iot/actuator-state")
+
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(resolved.json["data"]["test_id"], critical_id)
+        self.assertEqual(resolved.json["data"]["status"], "resolved")
+        self.assertEqual(resolved_warning.status_code, 200)
+        self.assertEqual(state_after_all.json["data"]["severity"], "NORMAL")
+
+    def test_actuator_test_endpoint_rejects_invalid_severity_action_and_test_id(self):
+        with self.actuator_test_env():
+            invalid_severity = self.post_actuator_test({"action": "create", "severity": "NORMAL"})
+            invalid_action = self.post_actuator_test({"action": "delete"})
+            invalid_id = self.post_actuator_test({"action": "resolve", "test_id": "not-a-uuid"})
+        self.assertEqual(invalid_severity.status_code, 400)
+        self.assertEqual(invalid_action.status_code, 400)
+        self.assertEqual(invalid_id.status_code, 400)
+
+    def test_resolving_test_alert_does_not_resolve_real_ai_or_esp32_alerts(self):
+        self.ingest_hazards(
+            self.make_hazard("WARNING", "live_camera", "camera-test-preservation"),
+            self.make_hazard("CRITICAL", "iot_sensor", "esp32-main"),
+        )
+        with self.actuator_test_env():
+            created = self.post_actuator_test({"action": "create", "severity": "WARNING"})
+            test_id = created.json["data"]["test_id"]
+            resolved = self.post_actuator_test({"action": "resolve", "test_id": test_id})
+        self.assertEqual(resolved.status_code, 200)
+        active_alerts = self.alert_service.get_active_alerts()
+        self.assertTrue(any(
+            alert.get("source") == "live_camera"
+            and alert.get("source_id") == "camera-test-preservation"
+            for alert in active_alerts
+        ))
+        self.assertTrue(any(
+            alert.get("source") == "iot_sensor"
+            and alert.get("source_id") == "esp32-main"
+            for alert in active_alerts
+        ))
+        with self.actuator_test_env():
+            actuator_state = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(actuator_state.json["data"]["severity"], "CRITICAL")
+
+    @staticmethod
+    def make_hazard(severity, source, source_id):
+        return {
+            "hazard": severity + " test hazard",
+            "hazard_category": "fire_smoke" if source == "live_camera" else "gas",
+            "severity": severity,
+            "source": source,
+            "source_id": source_id,
+            "reason": "Actuator-state route test.",
+        }
+
+    def ingest_hazards(self, *hazards, source_health=None):
+        return self.alert_service.process_evaluation(
+            {"detected_hazards": list(hazards)},
+            source_health=source_health,
+        )
+
+    def test_actuator_state_is_normal_without_active_alerts(self):
+        response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["data"]["severity"], "NORMAL")
+        self.assertEqual(response.json["data"]["state_id"], "actuator-v1-NORMAL")
+        self.assertEqual(response.json["data"]["leds"]["green"], "ON")
+        self.assertEqual(response.json["data"]["buzzer_mode"], "OFF")
+
+    def test_active_warning_and_critical_from_ai_and_iot_set_priority(self):
+        warning = self.make_hazard("WARNING", "live_camera", "camera-0")
+        self.ingest_hazards(warning)
+        warning_response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(warning_response.json["data"]["severity"], "WARNING")
+        self.assertEqual(warning_response.json["data"]["leds"]["yellow"], "BLINK")
+        self.assertEqual(warning_response.json["data"]["buzzer_mode"], "INTERMITTENT")
+
+        critical = self.make_hazard("CRITICAL", "iot_sensor", "esp32-main")
+        self.ingest_hazards(warning, critical)
+        critical_response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(critical_response.json["data"]["severity"], "CRITICAL")
+        self.assertEqual(critical_response.json["data"]["active_alert_count"], 2)
+        self.assertEqual(critical_response.json["data"]["leds"]["red"], "BLINK")
+        self.assertEqual(critical_response.json["data"]["buzzer_mode"], "FAST_ALARM")
+
+    def test_resolved_alerts_do_not_activate_outputs_and_remaining_warning_wins(self):
+        critical = self.make_hazard("CRITICAL", "live_camera", "camera-1")
+        warning = self.make_hazard("WARNING", "iot_sensor", "esp32-main")
+        self.ingest_hazards(critical, warning)
+
+        self.ingest_hazards(
+            warning,
+            source_health={"ai": [{"source_id": "camera-1", "status": "available"}]},
+        )
+        warning_response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(warning_response.json["data"]["severity"], "WARNING")
+        self.assertEqual(warning_response.json["data"]["active_alert_count"], 1)
+
+        self.alert_service.process_evaluation(
+            {
+                "detected_hazards": [],
+                "sensor_status": [{
+                    "device_id": "esp32-main",
+                    "status": "available",
+                    "available_fields": ["mq2.raw_adc", "flame.detected"],
+                }],
+            },
+            source_health={"ai": [{"source_id": "camera-1", "status": "available"}]},
+        )
+        normal_response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(normal_response.json["data"]["severity"], "NORMAL")
+
+    def test_resolving_one_of_two_critical_alerts_keeps_critical_outputs(self):
+        ai_critical = self.make_hazard("CRITICAL", "live_camera", "camera-2")
+        iot_critical = self.make_hazard("CRITICAL", "iot_sensor", "esp32-main")
+        self.ingest_hazards(ai_critical, iot_critical)
+
+        self.ingest_hazards(
+            iot_critical,
+            source_health={"ai": [{"source_id": "camera-2", "status": "available"}]},
+        )
+        response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(response.json["data"]["severity"], "CRITICAL")
+        self.assertEqual(response.json["data"]["active_alert_count"], 1)
+        self.assertEqual(response.json["data"]["buzzer_mode"], "FAST_ALARM")
+
+    def test_actuator_state_database_failure_returns_safe_error(self):
+        from unittest.mock import patch
+
+        with patch.object(
+            self.alert_service,
+            "get_active_alerts",
+            side_effect=sqlite3.OperationalError("simulated database failure"),
+        ):
+            response = self.client.get("/api/iot/actuator-state")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json["status"], "error")
 
     def test_backend_app_registers_existing_and_source_management_routes(self):
         routes = {
@@ -107,7 +322,10 @@ class IoTRouteTests(unittest.TestCase):
         }
         for path, method in (
             ("/api/iot/readings", "POST"),
+            ("/api/iot/actuator-state", "GET"),
+            ("/api/dev/actuator-test-alert", "POST"),
             ("/api/iot/readings/latest", "GET"),
+            ("/api/iot/readings/history", "GET"),
             ("/api/iot/status", "GET"),
             ("/api/iot/source/status", "GET"),
             ("/api/iot/source/simulator/start", "POST"),
@@ -136,6 +354,69 @@ class IoTRouteTests(unittest.TestCase):
         status = self.client.get("/api/iot/status")
         self.assertEqual(status.status_code, 200)
         self.assertTrue(status.json["data"]["devices"][0]["online"])
+
+    def test_latest_api_reads_persisted_reading_after_service_reinitialization(self):
+        submitted = self.client.post(
+            "/api/iot/readings",
+            json=make_reading("simulated", "persisted-device"),
+        )
+        self.assertEqual(submitted.status_code, 201)
+
+        iot_routes.iot_sensor_service = IoTSensorService(database_path=self.sensor_database_path)
+        latest = self.client.get("/api/iot/readings/latest?device_id=persisted-device")
+
+        self.assertEqual(latest.status_code, 200)
+        self.assertEqual(latest.json["data"]["count"], 1)
+        self.assertEqual(latest.json["data"]["readings"][0]["device_id"], "persisted-device")
+
+    def test_history_api_orders_filters_and_limits_readings(self):
+        readings = (
+            ("history-a", "2026-01-01T00:00:00Z"),
+            ("history-b", "2026-01-02T00:00:00Z"),
+            ("history-a", "2026-01-03T00:00:00Z"),
+            ("history-a", "2026-01-03T00:00:00.500000Z"),
+        )
+        for device_id, timestamp in readings:
+            payload = make_reading("simulated", device_id)
+            payload["timestamp"] = timestamp
+            self.assertEqual(self.client.post("/api/iot/readings", json=payload).status_code, 201)
+
+        all_history = self.client.get("/api/iot/readings/history")
+        filtered = self.client.get("/api/iot/readings/history?device_id=history-a&limit=1")
+
+        self.assertEqual(all_history.status_code, 200)
+        self.assertEqual(all_history.json["data"]["count"], 4)
+        self.assertEqual(
+            all_history.json["data"]["readings"][0]["timestamp"],
+            "2026-01-03T00:00:00.500000Z",
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.json["data"]["count"], 1)
+        self.assertEqual(filtered.json["data"]["readings"][0]["device_id"], "history-a")
+        self.assertEqual(
+            filtered.json["data"]["readings"][0]["timestamp"],
+            "2026-01-03T00:00:00.500000Z",
+        )
+
+    def test_history_api_rejects_invalid_limits(self):
+        for query in ("limit=0", "limit=-1", "limit=1001", "limit=abc", "limit=1&limit=2"):
+            with self.subTest(query=query):
+                response = self.client.get(f"/api/iot/readings/history?{query}")
+                self.assertEqual(response.status_code, 400)
+
+    def test_history_api_returns_safe_error_on_database_failure(self):
+        self.sensor_service.reading_history()
+        original_connect = self.sensor_service._connect
+
+        def failed_connect():
+            raise sqlite3.OperationalError("simulated database failure")
+
+        self.sensor_service._connect = failed_connect
+        response = self.client.get("/api/iot/readings/history")
+        self.sensor_service._connect = original_connect
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json["status"], "error")
 
     def test_partial_reading_without_dht22_is_stored_and_sent_to_pipeline(self):
         self.client.post("/api/iot/source/esp32/connect")

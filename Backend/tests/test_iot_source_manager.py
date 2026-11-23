@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 import threading
 import time
 import unittest
@@ -57,8 +58,12 @@ class FakeProcess:
 
 class IoTSourceManagerTests(unittest.TestCase):
     def make_manager(self, **kwargs):
+        database_dir = tempfile.TemporaryDirectory(prefix="iot-source-manager-db-")
+        self.addCleanup(database_dir.cleanup)
         defaults = {
-            "sensor_service": IoTSensorService(),
+            "sensor_service": IoTSensorService(
+                database_path=Path(database_dir.name) / "sensor-readings.db"
+            ),
             "project_root": Path(__file__).resolve().parents[2],
             "process_factory": FakeProcess,
             "startup_check_seconds": 0,

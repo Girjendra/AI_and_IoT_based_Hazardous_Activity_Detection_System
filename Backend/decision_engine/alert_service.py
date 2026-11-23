@@ -11,12 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+from ..config import DATABASE_PATH
+
 
 UTC = timezone.utc
 ACTIVE_STATUS = "active"
 RESOLVED_STATUS = "resolved"
 SENSOR_SOURCES = {"simulated", "esp32", "iot_sensor"}
-DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "data" / "industrial_safety.db"
+DEFAULT_DATABASE_PATH = DATABASE_PATH
 LOGGER = logging.getLogger(__name__)
 
 _JSON_FIELDS = (
