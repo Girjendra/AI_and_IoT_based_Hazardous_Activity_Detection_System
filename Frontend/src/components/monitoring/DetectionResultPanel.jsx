@@ -33,6 +33,7 @@ function DetectionResultPanel({
   liveActive = false,
   liveLoading = false,
   liveError = '',
+  lastUpdatedAt = null,
   mediaType,
   inferenceState,
   inferenceMessage,
@@ -65,8 +66,13 @@ function DetectionResultPanel({
         <div className="detection-empty-state" role="alert">
           <div className="empty-state-icon"><ScanSearch size={21} /></div>
           <strong>Live detections unavailable</strong>
-          <p>{liveError}</p>
+          <p>{liveError}{lastUpdatedAt ? ` Last successful update: ${formatTimestamp(lastUpdatedAt.toISOString())}.` : ''}</p>
         </div>
+      )}
+      {isLiveCamera && !liveError && lastUpdatedAt && (
+        <p className="monitoring-disclaimer" role="status">
+          Last successful detection update: {formatTimestamp(lastUpdatedAt.toISOString())}
+        </p>
       )}
       {isLiveCamera && !liveActive && !liveLoading && !liveError && !liveEvent && (
         <div className="detection-empty-state">

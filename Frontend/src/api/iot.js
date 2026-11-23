@@ -2,19 +2,34 @@ const DEFAULT_BACKEND_URL = 'http://127.0.0.1:5000'
 const backendUrl = (import.meta.env.VITE_BACKEND_URL || DEFAULT_BACKEND_URL).replace(/\/$/, '')
 
 async function iotRequest(path, { signal, method = 'GET' } = {}) {
+  const controller = new AbortController()
+  let timedOut = false
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, 5000)
+  const abortFromCaller = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', abortFromCaller, { once: true })
+  }
   let response
 
   try {
     response = await fetch(`${backendUrl}${path}`, {
-      signal,
+      signal: controller.signal,
       method,
       headers: { Accept: 'application/json' },
     })
   } catch (error) {
     if (error.name === 'AbortError') {
+      if (timedOut) throw new Error('IoT request timed out')
       throw error
     }
     throw new Error('IoT backend is unavailable')
+  } finally {
+    window.clearTimeout(timeoutId)
+    signal?.removeEventListener('abort', abortFromCaller)
   }
 
   let payload

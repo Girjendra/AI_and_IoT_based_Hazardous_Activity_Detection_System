@@ -1,38 +1,18 @@
-import { useEffect, useState } from 'react'
-import { fetchBackendHealth } from '../api/backendHealth'
-
-const REQUEST_TIMEOUT_MS = 5000
+import { useBackendHealth } from '../api/BackendHealthContext'
 
 function BackendStatus() {
-  const [status, setStatus] = useState('loading')
-  const [errorMessage, setErrorMessage] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-
-    fetchBackendHealth({ signal: controller.signal })
-      .then(() => {
-        setStatus('connected')
-        setErrorMessage('')
-      })
-      .catch((error) => {
-        setStatus('disconnected')
-        setErrorMessage(error.message)
-      })
-      .finally(() => clearTimeout(timeoutId))
-
-    return () => {
-      clearTimeout(timeoutId)
-      controller.abort()
-    }
-  }, [])
+  const health = useBackendHealth()
+  const status = health.status
+  const errorMessage = health.error
 
   const statusLabel = {
     loading: 'Checking',
     connected: 'Connected',
     disconnected: 'Disconnected',
   }[status]
+  const lastSuccessLabel = health.lastSuccessfulAt
+    ? new Date(health.lastSuccessfulAt).toLocaleTimeString()
+    : ''
 
   return (
     <div
@@ -42,7 +22,7 @@ function BackendStatus() {
       title={errorMessage || 'Flask backend health status'}
     >
       <i />
-      <span>Backend: {statusLabel}</span>
+      <span>Backend: {statusLabel}{status === 'disconnected' && lastSuccessLabel ? ' · last success ' + lastSuccessLabel : ''}</span>
     </div>
   )
 }

@@ -14,6 +14,7 @@ const stoppedStatus = {
 function CameraMonitor() {
   const [cameraIndex, setCameraIndex] = useState('0')
   const [cameraStatus, setCameraStatus] = useState(stoppedStatus)
+  const [cameraStatusUpdatedAt, setCameraStatusUpdatedAt] = useState(null)
   const [backendConnection, setBackendConnection] = useState('loading')
   const [isOperating, setIsOperating] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -23,11 +24,13 @@ function CameraMonitor() {
   const [latestDetectionEvent, setLatestDetectionEvent] = useState(null)
   const [detectionLoading, setDetectionLoading] = useState(false)
   const [detectionError, setDetectionError] = useState('')
+  const [detectionUpdatedAt, setDetectionUpdatedAt] = useState(null)
 
   const updateStatus = useCallback(async (signal) => {
     try {
       const response = await fetchCameraStatus({ signal })
       setCameraStatus(response.data)
+      setCameraStatusUpdatedAt(new Date())
       setBackendConnection('connected')
       setErrorMessage('')
       return response.data
@@ -42,12 +45,24 @@ function CameraMonitor() {
 
   useEffect(() => {
     const controller = new AbortController()
-    updateStatus(controller.signal)
-    const interval = window.setInterval(() => updateStatus(controller.signal), 2000)
+    let active = true
+    let inFlight = false
+    let timer
+    const pollStatus = async () => {
+      if (!active || inFlight) return
+      inFlight = true
+      await updateStatus(controller.signal)
+      inFlight = false
+      if (active && !controller.signal.aborted) {
+        timer = window.setTimeout(pollStatus, 2000)
+      }
+    }
+    pollStatus()
 
     return () => {
+      active = false
       controller.abort()
-      window.clearInterval(interval)
+      window.clearTimeout(timer)
     }
   }, [updateStatus])
 
@@ -78,11 +93,11 @@ function CameraMonitor() {
         const response = await fetchLatestCameraDetections({ signal: controller.signal })
         if (!active) return
         setLatestDetectionEvent(response.data)
+        setDetectionUpdatedAt(new Date())
         setDetectionLoading(false)
         setDetectionError('')
       } catch (error) {
         if (!active || error.name === 'AbortError') return
-        setLatestDetectionEvent(null)
         if (error.message === 'No live camera detection event is available.') {
           setDetectionLoading(true)
           setDetectionError('')
@@ -92,7 +107,7 @@ function CameraMonitor() {
         }
       } finally {
         if (active && !controller.signal.aborted) {
-          timeoutId = window.setTimeout(pollLatestDetections, 1000)
+          timeoutId = window.setTimeout(pollLatestDetections, 2000)
         }
       }
     }
@@ -117,6 +132,7 @@ function CameraMonitor() {
     try {
       const response = await startCamera(Number(cameraIndex))
       setCameraStatus(response.data)
+      setCameraStatusUpdatedAt(new Date())
       setStreamVersion((version) => version + 1)
     } catch (error) {
       setErrorMessage(error.message)
@@ -133,6 +149,7 @@ function CameraMonitor() {
     try {
       const response = await stopCamera()
       setCameraStatus(response.data)
+      setCameraStatusUpdatedAt(new Date())
     } catch (error) {
       setErrorMessage(error.message)
       await updateStatus()
@@ -240,6 +257,7 @@ function CameraMonitor() {
           cameraIndex={cameraIndex}
           cameraStatus={cameraStatus}
           backendConnection={backendConnection}
+          lastUpdatedAt={cameraStatusUpdatedAt}
         />
         <DetectionResultPanel
           mode="live-camera"
@@ -247,6 +265,7 @@ function CameraMonitor() {
           liveActive={cameraStatus.running}
           liveLoading={detectionLoading}
           liveError={detectionError}
+          lastUpdatedAt={detectionUpdatedAt}
         />
       </div>
     </div>
