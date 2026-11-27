@@ -50,3 +50,6 @@ Frontend/.vite/
 
 # PlatformIO generated firmware build files
 IoT/ESP32_Firmware/.pio/
+
+# Local video testing file
+/Visual_Analysis/video test.mp4
