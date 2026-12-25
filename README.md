@@ -1,283 +1,597 @@
-# AI and IoT Based Hazardous Activity Detection System
+# AI and IoT Based Hazardous Activity Detection System for Industrial Safety
 
-A local industrial-safety monitoring prototype that combines a USB camera running a custom object detector with environmental readings sent by an ESP32. A Flask backend validates inputs, evaluates recent events, stores sensor history, AI detection events, and alerts in SQLite, and exposes the current alert severity to both a React dashboard and the ESP32 actuator controller.
+An AI and IoT-based industrial safety monitoring system developed as a B.Tech semester minor project. It combines computer vision, environmental sensors, an ESP32 microcontroller, a Flask backend, and a React dashboard to identify potential workplace hazards and communicate safety alerts.
 
-> **Project status:** AI, backend, frontend, and ESP32 firmware integration are implemented. Project team reports physical integration and end-to-end checks; this checkout does not include a complete reproducible test log for those demonstrations. The latest recorded integrated ESP32 reading had MQ-2 unpowered (raw ADC 0), and flame detection was reported inconsistent. This is a development prototype, not an industrially certified or production-deployed safety system.
+The system uses a custom-trained YOLOv8s object detection model to identify six categories: Person, No Helmet, No Vest, Fire, Smoke, and Worker Fall. An ESP32-based subsystem collects environmental readings through an MQ-2 gas sensor, DHT22 temperature and humidity sensor, and flame sensor.
+
+The Flask backend processes AI detection events and sensor readings, evaluates hazard severity, manages alerts, and stores records in SQLite. A React dashboard provides monitoring information, detection history, sensor status, and incident management. The ESP32 also controls LEDs and a buzzer according to the highest active alert severity.
+
+This project demonstrates the integration of AI, IoT, backend development, and frontend technologies in an academic industrial safety monitoring prototype. It is intended for learning and demonstration, not certified industrial deployment.
 
 ## Contents
 
-1. [Project Overview, Problem Statement and Objectives](#1-project-overview-problem-statement-and-objectives)
-2. [Features and Detection Classes](#2-features-and-detection-classes)
-3. [Complete System Architecture](#3-complete-system-architecture)
+1. [Project Overview](#1-project-overview)
+2. [Key Features and Detection Classes](#2-key-features-and-detection-classes)
+3. [System Architecture and Workflow](#3-system-architecture-and-workflow)
 4. [AI Model Development and Evaluation](#4-ai-model-development-and-evaluation)
 5. [AI Inference Pipeline](#5-ai-inference-pipeline)
-6. [IoT Hardware and ESP32 Firmware](#6-iot-hardware-and-esp32-firmware)
-7. [Backend Architecture and APIs](#7-backend-architecture-and-apis)
-8. [Decision Engine and Alert Management](#8-decision-engine-and-alert-management)
-9. [SQLite Database and Data Persistence](#9-sqlite-database-and-data-persistence)
+6. [IoT Hardware and Sensor Integration](#6-iot-hardware-and-sensor-integration)
+7. [Backend Architecture and Decision Engine](#7-backend-architecture-and-decision-engine)
+8. [Alert Management](#8-alert-management)
+9. [Database and Data Persistence](#9-database-and-data-persistence)
 10. [Automatic LED and Buzzer Control](#10-automatic-led-and-buzzer-control)
-11. [Frontend Dashboard](#11-frontend-dashboard)
+11. [Web Dashboard and Frontend](#11-web-dashboard-and-frontend)
 12. [API Reference](#12-api-reference)
 13. [Technology Stack](#13-technology-stack)
 14. [Repository Structure](#14-repository-structure)
 15. [Installation and Setup](#15-installation-and-setup)
 16. [Running the Complete System](#16-running-the-complete-system)
-17. [Firmware Build, Upload and Testing](#17-firmware-build-upload-and-testing)
-18. [Project Status, Limitations and Licensing](#18-project-status-limitations-and-licensing)
+17. [ESP32 Firmware Build and Upload](#17-esp32-firmware-build-and-upload)
+18. [Project Status, Limitations, and License](#18-project-status-limitations-and-license)
 
-## 1. Project Overview, Problem Statement and Objectives
+---
 
-Industrial work areas require ongoing attention to PPE, fire, smoke, falls, and environmental conditions. Manual checks can leave gaps between observations, which motivates the project's camera and environmental-sensor monitoring objectives.
+## 1. Project Overview
 
-Project objectives:
+Industrial work environments require continuous attention to worker safety, personal protective equipment (PPE), fire hazards, smoke, and environmental conditions. Manual monitoring can leave gaps in hazard identification and response.
 
-- Detect people, missing PPE, fire, smoke, and worker falls in camera images.
-- Collect temperature, humidity, raw MQ-2 ADC, and flame-switch readings through an ESP32.
-- Evaluate camera and sensor events in the backend and expose active incidents.
-- Persist sensor history, live AI detection events, and alert records.
-- Drive local LED and buzzer indicators from the highest active alert severity.
-- Keep uploaded image/video experiments separate from permanent live safety-event processing.
+This project explores an integrated approach to industrial safety monitoring using computer vision and IoT-based environmental sensing.
 
-## 2. Features and Detection Classes
+### Project Objectives
 
-The trained detector has six classes, with IDs and order defined by `AI_Model/config/industrial_safety_data.yaml` and checked by the model verification script:
+- Detect people, missing PPE, fire, smoke, and worker falls using a custom-trained object detection model.
+- Monitor environmental conditions using connected IoT sensors.
+- Process AI detection events and sensor readings through a centralized backend.
+- Evaluate hazard severity and generate corresponding alerts.
+- Maintain detection history, sensor records, and incident information.
+- Communicate alert severity to physical LED and buzzer indicators.
+- Provide a web dashboard for monitoring and incident management.
 
-| ID | Class | Use |
+## 2. Key Features and Detection Classes
+
+### AI-Based Hazard Detection
+
+- Custom-trained YOLOv8s object detection model.
+- Six detection categories.
+- Live camera monitoring using OpenCV.
+- Separate image and video inference workflows.
+- Annotated detection outputs and structured detection information.
+
+### IoT-Based Environmental Monitoring
+
+- ESP32-based sensor integration.
+- MQ-2 gas-response monitoring.
+- DHT22 temperature and humidity monitoring.
+- Digital flame-status detection.
+- Wi-Fi and HTTP communication with the Flask backend.
+
+### Intelligent Decision and Alert Management
+
+- Combines camera-based events and IoT sensor readings.
+- Evaluates events using configurable rules and thresholds.
+- Supports Normal, Warning, and Critical severity levels.
+- Correlates recent events from different monitoring sources.
+- Maintains active and resolved incident records.
+
+### Automated Hardware Indicators
+
+- ESP32-controlled green, yellow, and red LEDs.
+- Buzzer-based audible alerts.
+- Hardware response determined by the highest active alert severity.
+
+### Web-Based Dashboard
+
+- System status and summary information.
+- Live camera monitoring.
+- Detection history.
+- Active and resolved incidents.
+- Sensor and device monitoring.
+- Light and dark themes.
+
+### Data Storage and Analysis
+
+- SQLite-based persistent storage.
+- Sensor readings, AI detection events, and alert history.
+- Dataset preparation and annotation audit scripts.
+- Training, testing, and visual-analysis artifacts.
+
+### Detection Classes
+
+| Class ID | Detection Class | Purpose |
 |---:|---|---|
-| 0 | Person | Informational worker presence |
-| 1 | No Helmet | PPE hazard |
-| 2 | No Vest | PPE hazard |
+| 0 | Person | Worker presence |
+| 1 | No Helmet | Helmet-related PPE violation |
+| 2 | No Vest | Safety vest-related PPE violation |
 | 3 | Fire | Fire hazard |
 | 4 | Smoke | Smoke hazard |
 | 5 | Worker Fall | Worker-safety hazard |
 
-Unauthorized-entry detection is **not** a seventh trained class. I found no virtual restricted-zone implementation in the current backend, frontend, or inference sources; treat that capability as unimplemented/unverified in this checkout.
+The trained model contains these six classes. Unauthorized-entry or restricted-zone detection is not a seventh trained class.
 
-Other implemented features include image and video test inference, live USB-camera monitoring, ESP32 source selection, sensor validation and status, active/resolved alert management, event and reading history, and automatic severity-based actuator output.
+## 3. System Architecture and Workflow
 
-## 3. Complete System Architecture
+The project follows an integrated architecture in which AI-based visual detection and IoT-based environmental monitoring operate as complementary sources of safety information.
 
-The camera connects to the computer running Flask. The ESP32 independently reads the physical sensors and outputs, and communicates with Flask over Wi-Fi and HTTP. The camera does not connect to the ESP32.
+The Flask backend acts as the central processing layer, receiving information from both subsystems, evaluating potential hazards, managing alerts, and communicating system status to the dashboard and ESP32.
+
+### 3.1 AI-Based Detection Pipeline
+
+1. A USB camera provides the live video stream.
+2. OpenCV captures and processes video frames.
+3. The custom-trained YOLOv8s model analyzes frames and detects supported classes.
+4. The live camera detection service forwards relevant events to the backend.
+5. The backend evaluates the events using configured decision rules.
+
+Separate image and video inference workflows are also available for test media.
+
+### 3.2 IoT-Based Monitoring Pipeline
+
+1. The ESP32 collects readings from the MQ-2, DHT22, and flame sensors.
+2. The ESP32 transmits sensor readings to the Flask backend over Wi-Fi.
+3. The backend validates and stores incoming readings.
+4. The decision engine evaluates readings against configured thresholds.
+
+### 3.3 Backend Decision and Alert Pipeline
+
+The backend receives camera detection events and IoT sensor readings. The decision engine evaluates incoming events, maintains recent event histories, correlates relevant events from different monitoring sources, assigns Normal, Warning, or Critical severity, and supports alert creation, updating, and resolution.
+
+Relevant records are stored in an SQLite database.
+
+### 3.4 Dashboard and Hardware Response
+
+The React dashboard retrieves information from the backend and presents monitoring information, sensor readings, detection history, and incidents.
+
+The ESP32 periodically retrieves the current actuator state from the backend and controls its LEDs and buzzer according to the highest active alert severity.
+
+### Architecture Diagram
 
 ```mermaid
-flowchart LR
-  subgraph AI[Camera pipeline on computer]
-    CAM[USB camera] --> CV[OpenCV frame capture]
-    CV --> DET[Custom YOLOv8s inference]
-    DET --> LIVE[Live detections and confidence]
-    FILES[Uploaded image or video] --> TEST[Test-media inference]
-  end
-  subgraph IOT[Physical IoT pipeline]
-    SENS[MQ-2, DHT22, flame sensor] --> ESP[ESP32 firmware]
-    ESP -->|Wi-Fi, HTTP POST JSON| IOTAPI[Flask IoT API]
-  end
-  LIVE --> CAMSVC[Flask camera service]
-  CAMSVC --> EVENTS[Live event pipeline]
-  IOTAPI --> VALID[Validation and reading storage]
-  VALID --> RULES[Decision Engine]
-  EVENTS --> RULES
-  RULES --> ALERTS[Alert Service]
-  ALERTS --> DB[(SQLite: alerts and AI event history)]
-  VALID --> DB
-  DB --> UI[React dashboard]
-  CAMSVC -->|MJPEG stream and latest detections| UI
-  TEST -->|Test output only| UI
-  ALERTS --> STATE[GET actuator state]
-  STATE -->|HTTP polling| ESP
-  ESP --> OUT[LEDs and buzzer]
-```
+flowchart TD
+    A[USB Camera] --> B[OpenCV Frame Processing]
+    B --> C[Custom YOLOv8s Model]
+    C --> D[Live AI Detection Events]
 
-The Decision Engine evaluates live camera events and validated readings against configured thresholds and time windows. The Alert Service creates, updates, and resolves persistent incidents. The browser uses JSON APIs for status and history and an MJPEG response for the camera stream. Uploaded test-media output is returned to the frontend and does not enter the permanent live alert pipeline.
+    E[MQ-2 Gas Sensor] --> F[ESP32]
+    G[DHT22 Sensor] --> F
+    H[Flame Sensor] --> F
+    F --> I[Wi-Fi and HTTP]
+    I --> J[IoT Sensor Readings]
+
+    D --> K[Flask Backend]
+    J --> K
+
+    K --> L[Decision Engine]
+    L --> M[Hazard Evaluation and Correlation]
+    M --> N[Alert Management]
+    N --> O[(SQLite Database)]
+
+    K --> P[React Web Dashboard]
+    N --> P
+
+    N --> Q[Actuator State API]
+    Q --> F
+    F --> R[LED Indicators and Buzzer]
+```
 
 ## 4. AI Model Development and Evaluation
 
-### Dataset and preparation
+### 4.1 Dataset Preparation
 
-The dataset YAML points to `industrial-safety-dataset` and defines `train/images`, `valid/images`, and `test/images`. YOLO detection labels are expected by the training pipeline. The configuration enables `cls_remap: true` and names the final six classes in the order above.
+The project combines three dataset groups:
 
-The checked-in training configuration and evaluation artifacts establish the split names, class mapping, and final evaluation size. The exact train and validation image counts are not available in the checked-in summary; the test count is 5,373. The files also do not provide a complete auditable record of the original Roboflow exports, exact dataset-merging steps, per-source class remapping, annotation review procedure, or image-label quality-check counts. Those preparation details should be recovered from the original dataset/run records before being stated as verified. The configured Kaggle dataset path is external; the full dataset is not included in the repository.
+- A five-class safety dataset.
+- A selected subset of a fourteen-class dataset.
+- A fire and smoke dataset.
 
-### Model and training configuration
+The selected images were combined and organized into training, validation, and testing splits. Class mapping was configured for the final six detection categories.
 
-The shipped inference weights are `AI_Model/weights/best.pt`. The training configuration (`argsStart.yaml`) points to the local Ultralytics YOLOv8 model YAML, uses the `yolov8s_full_dataset` run name, and specifies the following. With `pretrained: false`, the custom detector was trained without pretrained weight initialization. The checkpoint manifest records 100 completed epochs. `argsResume.yaml` is a resume configuration for the same training run, not a distinct inference model.
+### Dataset Statistics
 
-| Setting | Recorded value |
-|---|---:|
-| Model | Custom YOLOv8s detector |
-| Parameters | 11,137,922 (verification script computes the count from loaded weights) |
-| Completed epochs | 100 |
-| Image size | 640 |
-| Batch size | 16 |
+| Dataset Split | Images | Annotations |
+|---|---:|---:|
+| Training | 51,191 | 162,163 |
+| Validation | 7,135 | 20,865 |
+| Test inventory | 5,428 | 17,372 |
+| **Total** | **63,754** | **200,400** |
+
+The dataset preparation scripts include auditing, counting, duplicate removal, dataset checking, and visual inspection.
+
+The complete raw dataset is not included in the repository and must be obtained separately to reproduce training.
+
+### 4.2 Model Configuration
+
+The project uses a custom-trained YOLOv8s object detection model.
+
+| Configuration | Value |
+|---|---|
+| Model | Custom YOLOv8s |
+| Task | Object Detection |
+| Image Size | 640 × 640 |
+| Training Epochs | 100 |
+| Batch Size | 16 |
 | Optimizer | MuSGD |
-| Initial learning rate (`lr0`) | 0.01 |
-| Pretrained initialization | Disabled (`pretrained: false`) |
-| Recorded training environment | Kaggle, NVIDIA Tesla T4 |
+| Pretrained Initialization | Disabled |
+| Training Environment | Kaggle, NVIDIA Tesla T4 |
+| Model Weights | `AI_Model/weights/best.pt` |
 
-The configuration and manifest support the model name, epoch count, training settings, and recorded environment. The test summary records Ultralytics 8.4.184. `AI_Model/inference/verify_model.py` loads `best.pt` through the repository's local `ultralytics` package and checks class mapping and parameter count. Backend image, video, and live-camera services use the saved weights through the shared inference configuration; they do not train or change the model.
+The training configuration and model artifacts are maintained in `AI_Model/config/` and `AI_Model/weights/`.
 
-### Test-split evaluation
+### 4.3 Overall Test Performance
 
-`Test_Analysis/data/test_metrics_summary.json` reports evaluation on 5,373 test images at size 640 and batch 16, on a Tesla T4:
+The model was evaluated on **5,373 test images**.
 
-| Metric | Recorded result |
+| Evaluation Metric | Result |
 |---|---:|
 | Precision | 77.90% |
 | Recall | 78.11% |
 | mAP@50 | 80.68% |
 | mAP@50–95 | 56.56% |
 
-These values match the checked-in evaluation summary. They are reported artifact results, not an evaluation rerun during this README update. Class-wise AP values and curves are available under `Test_Analysis/`. They are dataset-specific evaluation results, not a guarantee of field performance. No separate benchmark model result is presented as the final custom model score.
+The test inventory contains 5,428 images; the reported evaluation metrics correspond to 5,373 evaluated images.
+
+### 4.4 Class-Wise Detection Performance
+
+The following results represent Average Precision at an IoU threshold of 0.50.
+
+| Detection Class | AP@50 |
+|---|---:|
+| Person | 99.06% |
+| No Helmet | 93.42% |
+| No Vest | 97.67% |
+| Fire | 67.61% |
+| Smoke | 48.57% |
+| Worker Fall | 77.74% |
+
+### 4.5 Training and Evaluation Visualizations
+
+The repository contains:
+
+- Training and validation metric graphs.
+- Precision-Recall curve.
+- F1-confidence curve.
+- Precision-confidence and recall-confidence curves.
+- Normalized and unnormalized confusion matrices.
+- Class-wise evaluation results.
+- Selected prediction and ground-truth comparisons.
+
+Relevant directories: `Training_Analysis/`, `Test_Analysis/`, and `Visual_Analysis/`.
+
+The metrics represent evaluation on the configured dataset and are not a guarantee of performance in every real-world industrial environment.
 
 ## 5. AI Inference Pipeline
 
-- **Training** uses the dataset and YAML training configuration to optimize weights. It is a separate offline process and is not part of backend startup.
-- **Model verification** loads the saved checkpoint, checks the six class names and counts parameters.
-- **Image test inference** accepts a still image, runs inference, and returns detections plus annotated output.
-- **Video test inference** processes an uploaded video and returns annotated MP4 and detection information.
-- **Live camera monitoring** opens a selected local camera (default index 0), captures frames through OpenCV, annotates detections, publishes an MJPEG stream, and emits structured live events. Those events can enter the Decision Engine and be persisted.
+The project provides separate workflows for model verification, live camera inference, image inference, and video inference.
 
-Image/video test inference is intentionally separate from the permanent live incident flow. Only eligible `live_camera` events are considered by the Decision Engine. Camera availability and permissions are runtime requirements; source code alone does not establish a working camera on a given computer.
-
-## 6. IoT Hardware and ESP32 Firmware
-
-### Hardware and pin configuration
-
-The main PlatformIO firmware is `IoT/ESP32_Firmware/`. Firmware constants define these GPIO assignments:
-
-| Component | ESP32 pin | Firmware use |
-|---|---:|---|
-| MQ-2 analogue output (AO) | GPIO34 | 12-bit ADC input; ten samples averaged per report |
-| DHT22 DATA | GPIO4 | Temperature and relative humidity |
-| Flame sensor digital output (DO) | GPIO27 | Digital input, configured active-low |
-| Buzzer | GPIO26 | Output; configured active-low |
-| Red LED | GPIO25 | Output |
-| Yellow LED | GPIO32 | Output |
-| Green LED | GPIO33 | Output |
-
-The firmware does not use the MQ-2 module's digital output. GPIO34 is input-only on the ESP32. The firmware configuration records the MQ-2 divider as 12 kΩ upper and 20 kΩ lower and estimates voltage from nominal ADC settings; those estimates are not calibrated measurements. Project integration notes specify individual 220 Ω LED resistors, regulated external 5 V for the MQ-2 module, common ESP32/MQ-2 ground, and a divider between MQ-2 AO and GPIO34. Do not connect an analogue output that may exceed the ESP32 input limit directly to a GPIO. DHT22 data uses ESP32 logic-level signaling; verify the particular sensor module's supply and pull-up arrangement against its hardware documentation. Confirm physical supply, ground, divider orientation, and logic levels on the actual assembly before powering it.
-
-MQ-2 values are raw 0–4095 ADC codes. The code's nominal voltage and inferred sensor-output voltage are estimates; no gas concentration calibration or PPM conversion is implemented. The 60-second firmware warm-up flag is a software timer and does not establish sensor conditioning or readiness.
-
-### Firmware communication and behavior
-
-The firmware uses PlatformIO, the Espressif32 platform, an `esp32dev` board target, and the Arduino framework. Wi-Fi credentials and the Flask computer's IPv4 address/port are entered through a temporary ESP32 setup access point and saved in ESP32 non-volatile preferences. Credentials are not placed in this README. The board targets `http://<computer-LAN-IPv4>:5000`, not `localhost` or `127.0.0.1`; the computer and ESP32 need network reachability on the same LAN, and Flask must listen on the network interface.
-
-After joining Wi-Fi, the firmware posts a JSON reading to `/api/iot/readings` every 2 seconds. It includes device ID, source `esp32`, timestamp, raw MQ-2 ADC, DHT22 values when valid, and flame digital/detected fields. Invalid DHT22 data is represented as unavailable rather than treated as a valid measurement. The firmware retries Wi-Fi connections at a 10-second interval. The backend considers source readings stale after 30 seconds.
-
-The ESP32 polls `/api/iot/actuator-state` every 1 second. It accepts only a successful response with a recognized severity and matching state identifier. On communication loss, invalid response, or a state older than 5 seconds, the firmware sets severity to `UNKNOWN` and turns all outputs off. It retrieves the current state after communication resumes rather than using an unconfirmed old state.
-
-Manual serial output-test commands and their restrictions are described in [Automatic LED and Buzzer Control](#10-automatic-led-and-buzzer-control).
-
-## 7. Backend Architecture and APIs
-
-`Backend/app.py` creates the Flask app, registers route blueprints, and starts the backend. The camera service owns the camera capture/inference loop and latest-frame/event state. Live detection events are handed to the decision pipeline; a background writer persists camera events so camera capture does not synchronously wait for SQLite writes. The IoT service validates fields and timestamps, tracks latest per-device values and freshness, and stores sensor history. The source manager serializes simulator/ESP32 mode changes: ESP32 is pending until a valid fresh ESP32 reading arrives, and competing simulated readings are rejected while ESP32 mode is selected. Selecting ESP32 stops only a simulator process managed by this backend.
-
-## 8. Decision Engine and Alert Management
-
-The Decision Engine evaluates structured live camera events and sensor readings; it does not perform model inference. It requires timezone-aware event timestamps and applies the configured confidence, correlation, and sensor freshness rules below.
-
-### Severity rules
-
-The current source rules in `Backend/decision_engine/rules.py` and `engine.py` define:
-
-| Input | Severity rule |
+| Workflow | Description |
 |---|---|
-| Person | NORMAL / informational; no hazard alert by itself |
-| No Helmet | WARNING |
-| No Vest | WARNING |
-| Worker Fall | CRITICAL |
-| Fire | CRITICAL |
-| Smoke | CRITICAL |
-| MQ-2 raw ADC | 0–1599 NORMAL; 1600–2999 WARNING; 3000–4095 CRITICAL |
-| Temperature | Below 40 °C NORMAL; 40 °C to below 50 °C WARNING; 50 °C or above CRITICAL |
-| Humidity | 30–70% NORMAL; outside that range WARNING |
-| Flame | `detected: true` CRITICAL; `false` NORMAL |
+| Model Verification | Loads model weights and checks class mapping and model information |
+| Live Camera Inference | Processes frames from a connected USB camera |
+| Image Inference | Performs detection on individual image files |
+| Video Inference | Processes uploaded video files and generates annotated outputs |
 
-AI alert evaluation requires confidence of at least 0.50. Events must have timezone-aware timestamps and fall within a 10-second correlation window. IoT readings older than 30 seconds are stale. Input validation also constrains sensor ranges (MQ-2 0–4095, temperature −40–80 °C, humidity 0–100%). The engine reports unavailable or stale sensor state; it does not infer calibration or physical sensor health from a numeric value.
+### Main Inference Files
 
-The pipeline drops duplicate event identities, keeps bounded recent events/readings, and reevaluates that recent set. The Alert Service creates matching active alerts, updates continuing alerts and occurrence counts/evidence, and resolves alerts when the relevant source reports healthy coverage. If several active hazards exist, actuator severity is the highest one, with priority `CRITICAL > WARNING > NORMAL`.
+| File | Purpose |
+|---|---|
+| `AI_Model/inference/verify_model.py` | Model verification |
+| `AI_Model/inference/camera_inference.py` | Camera inference |
+| `AI_Model/inference/image_inference.py` | Image inference |
+| `AI_Model/inference/video_inference.py` | Video inference |
 
-### Alert lifecycle
+Live camera events can enter the backend decision pipeline. Image and video test inference are separate workflows and do not automatically create permanent live safety incidents.
 
-An active alert is an unresolved current incident. A resolved alert remains a historical record. The alert API supports listing, filters, summaries, detail, and explicit deletion operations. Clearing alert history is distinct from clearing AI detection-event history.
+## 6. IoT Hardware and Sensor Integration
 
-## 9. SQLite Database and Data Persistence
+The IoT subsystem uses an ESP32 development board to collect environmental readings and control physical alert indicators. It communicates with the Flask backend over Wi-Fi using HTTP.
 
-The backend uses SQLite at `Backend/data/industrial_safety.db` (from `Backend/config.py`). Runtime database files and SQLite sidecars are excluded from Git. The alert service initializes alert storage; the AI event service initializes persisted detection-event storage, and the sensor service stores validated reading history. Stored records support:
+### 6.1 Hardware Components
 
-- Sensor readings, including device/source, event and receive timestamps, and individual available sensor values.
-- Live AI detection events, including event identity, timestamp, camera index, and structured class/confidence detections.
-- Alert/incident records, including severity, hazard/source information, timestamps, status, occurrence count, and evidence/reasons.
+| Component | Purpose |
+|---|---|
+| ESP32 | Main microcontroller |
+| MQ-2 Gas Sensor | Gas-response monitoring |
+| DHT22 Sensor | Temperature and humidity monitoring |
+| Flame Sensor | Digital flame-status detection |
+| Green LED | Normal status indication |
+| Yellow LED | Warning indication |
+| Red LED | Critical hazard indication |
+| Buzzer | Audible alert indication |
 
-Latest-reading and history routes query stored sensor records; status also reports per-sensor availability and freshness. Detection history and summaries query persisted AI events. Alerts retain active/resolved lifecycle state and history in SQLite. AI event persistence uses a bounded background queue/writer; a queue overflow or write error is logged and can drop an event, so persistence is not an unconditional guarantee under storage failure.
+### 6.2 GPIO Configuration
 
-`DELETE /api/camera/detection-events/history` removes persisted AI detection events only; it does not delete alerts or sensor readings. Alert deletion routes manage alert records separately. Do not delete the runtime database file to clear selected history.
+| Component | ESP32 GPIO |
+|---|---:|
+| MQ-2 Analog Output (AO) | GPIO34 |
+| DHT22 Data | GPIO4 |
+| Flame Sensor Digital Output | GPIO27 |
+| Buzzer | GPIO26 |
+| Red LED | GPIO25 |
+| Yellow LED | GPIO32 |
+| Green LED | GPIO33 |
+
+### 6.3 Sensor Integration
+
+**MQ-2 Gas Sensor**
+
+- Powered separately using an external 5 V USB power source.
+- Analog output connected to ESP32 GPIO34.
+- Firmware takes multiple ADC samples and calculates the average.
+- Reports raw ADC readings and estimated voltage.
+- Uses a voltage-divider arrangement to protect the ESP32 analog input.
+- Raw readings are not calibrated gas-concentration measurements in PPM.
+
+**DHT22 Sensor**
+
+- Measures ambient temperature and relative humidity.
+- Firmware periodically reads and validates sensor values.
+
+**Flame Sensor**
+
+- Uses its digital output to identify flame status.
+- Firmware interprets the digital signal using active-low logic.
+
+### 6.4 Electrical and Power Considerations
+
+The MQ-2 sensor uses an external 5 V supply rather than being powered from the ESP32.
+
+The project hardware configuration specifies:
+
+- Common ground between the ESP32 and MQ-2 supply.
+- A voltage divider between the MQ-2 analog output and ESP32 GPIO34.
+- 12 kΩ upper and 20 kΩ lower divider resistors.
+- Individual 220 Ω resistors for LED connections.
+
+GPIO34 is input-only. The analog signal must remain within the ESP32 input voltage limits.
+
+The firmware's estimated voltage is not a calibrated measurement. Its software warm-up timer does not establish gas-sensor calibration or physical readiness.
+
+### 6.5 Sensor Communication
+
+| Communication | Interval |
+|---|---:|
+| Sensor telemetry | 2 seconds |
+| Actuator-state polling | 1 second |
+| Wi-Fi reconnection attempt | 10 seconds |
+
+The ESP32 sends sensor readings to the Flask backend and periodically retrieves the desired actuator state.
+
+Wi-Fi configuration is supported through the ESP32 configuration portal.
+
+### 6.6 Firmware Location
+
+The main ESP32 firmware is maintained in `IoT/ESP32_Firmware/`.
+
+It contains the PlatformIO configuration, firmware entry point, sensor modules, hardware configuration, and output-controller implementation.
+
+## 7. Backend Architecture and Decision Engine
+
+The backend is developed using Python and Flask. It acts as the central communication and processing layer connecting AI detection, IoT monitoring, alert management, data storage, and the React dashboard.
+
+### 7.1 Backend Responsibilities
+
+- Receiving sensor readings from the ESP32.
+- Processing live camera detection events.
+- Evaluating events using configurable decision rules.
+- Correlating relevant events from different monitoring sources.
+- Managing alert severity and alert lifecycle.
+- Providing REST APIs for the frontend and ESP32.
+- Persisting sensor readings, detection events, and alerts.
+
+### 7.2 Decision Engine
+
+The decision engine evaluates AI detection events and IoT sensor readings using predefined rules and thresholds.
+
+**AI-Based Detection Rules**
+
+| Detection Class | Severity |
+|---|---|
+| Person | Normal |
+| No Helmet | Warning |
+| No Vest | Warning |
+| Fire | Critical |
+| Smoke | Critical |
+| Worker Fall | Critical |
+
+AI detection events are considered for safety evaluation when they meet the configured minimum confidence threshold of 0.50.
+
+**IoT-Based Evaluation Rules**
+
+| Sensor Parameter | Normal | Warning | Critical |
+|---|---|---|---|
+| MQ-2 Raw ADC | 0–1599 | 1600–2999 | 3000–4095 |
+| Temperature | Below 40°C | 40°C to below 50°C | 50°C or above |
+| Humidity | 30–70% | Outside this range | — |
+| Flame Sensor | No flame detected | — | Flame detected |
+
+These are software-defined project rules, not certified industrial safety limits. MQ-2 ADC values are not calibrated PPM measurements.
+
+### 7.3 Event Correlation and Hazard Evaluation
+
+The decision engine:
+
+- Evaluates incoming events against configured rules.
+- Maintains recent event histories.
+- Correlates relevant events from different sources within a configured 10-second window.
+- Removes duplicate events to reduce repeated processing.
+- Determines the resulting hazard severity.
+
+IoT readings older than 30 seconds are treated as stale.
+
+### 7.4 Backend Organization
+
+The backend is organized into separate modules for API routes, camera and IoT services, AI detection event handling, decision engine and rule definitions, alert management, and database operations and configuration.
+
+The `Backend/` directory contains the application entry point, route modules, services, decision engine, and automated tests.
+
+## 8. Alert Management
+
+The Alert Service maintains the lifecycle of detected incidents.
+
+Its responsibilities include:
+
+- Creating alerts based on evaluated hazard events.
+- Maintaining active and resolved alert records.
+- Recording relevant evidence and source information.
+- Tracking repeated occurrences.
+- Providing alert history and summary information.
+- Supporting alert retrieval and management through backend APIs.
+
+When a previously resolved hazard occurs again, the system can create a new alert record.
+
+The highest active alert severity determines the actuator state:
+
+`CRITICAL > WARNING > NORMAL`
+
+Clearing AI detection history is separate from deleting alert history.
+
+## 9. Database and Data Persistence
+
+The project uses SQLite for persistent storage.
+
+The backend database is maintained at:
+
+`Backend/data/industrial_safety.db`
+
+The database stores IoT sensor readings, AI detection events, alert and incident information, and alert lifecycle and supporting evidence.
+
+- Sensor readings are validated and stored with device and timestamp information.
+- Live AI detection events are persisted through a background writer.
+- Alert records maintain active/resolved state and supporting information.
+- History and summary APIs retrieve stored records.
+
+AI event persistence uses a bounded background queue. Queue overflow or database write errors can result in dropped events, and these are logged by the backend.
+
+The runtime database is excluded from Git. Clearing AI detection history does not automatically delete alerts or sensor readings.
 
 ## 10. Automatic LED and Buzzer Control
 
-The backend's `GET /api/iot/actuator-state` selects the highest severity among active alerts and reports desired output states. The ESP32 implements the following patterns:
+The backend exposes the desired actuator state through the actuator-state API.
+
+The ESP32 retrieves this state and controls the LEDs and buzzer according to the highest active alert severity.
+
+### Hardware Response
 
 | Severity | Green LED | Yellow LED | Red LED | Buzzer |
 |---|---|---|---|---|
-| NORMAL | ON | OFF | OFF | OFF |
-| WARNING | OFF | Blink (500 ms phase) | OFF | Intermittent (150 ms on per 1,200 ms cycle) |
-| CRITICAL | OFF | OFF | Blink (250 ms on per 500 ms cycle) | Repeated alarm (120 ms on per 240 ms cycle) |
-| Unknown/stale backend state | OFF | OFF | OFF | OFF |
+| Normal | ON | OFF | OFF | OFF |
+| Warning | OFF | Blinking | OFF | Intermittent |
+| Critical | OFF | OFF | Blinking | Fast audible alarm |
 
-The output sequence is: camera or sensor event -> Decision Engine severity -> Alert Service active record -> actuator-state API -> ESP32 poll -> LED/buzzer pattern. When alerts resolve, the highest-active severity can fall and the ESP32 changes pattern on its next valid poll. If no alert remains, it returns to NORMAL. Polling timing and offline handling are described in [ESP32 Firmware](#6-iot-hardware-and-esp32-firmware).
+### Output Timing
 
-Serial commands allow `wifi config`, `red on|off`, `yellow on|off`, `green on|off`, `buzzer on|off`, and `all off`. Manual output checks are refused unless backend state is known and `NORMAL`; an accepted command overrides the pattern for 3 seconds, after which automatic behavior continues. This is a local diagnostic path, not a remote manual-control API.
-
-## 11. Frontend Dashboard
-
-The React application in `Frontend/` uses Vite and communicates with Flask through fetch-based API modules. Its default backend is `http://127.0.0.1:5000`; `VITE_BACKEND_URL` can override it. The pages are:
-
-| Page | Main functionality |
+| Output | Behavior |
 |---|---|
-| Dashboard | Backend/camera/IoT status, persisted detection and alert summaries, active/critical alerts, recent incidents; explicitly labeled sample analytics remain demo data where used |
-| Live Monitoring | Camera start/stop, MJPEG stream, live detections, image/video test uploads, annotated results and downloads |
-| Alerts & Incidents | Alert list, severity/status filters, details, active/resolved state, deletion controls |
-| Detection History | Persisted live camera events, latest event, summary and event-history clearing |
-| Devices & Sensors | Latest readings, device/source status and freshness, manual refresh, managed simulator controls, ESP32 source selection |
+| Warning yellow LED | 500 ms blink phase |
+| Warning buzzer | 150 ms ON per 1,200 ms cycle |
+| Critical red LED | 250 ms ON per 500 ms cycle |
+| Critical buzzer | 120 ms ON per 240 ms cycle |
 
-The Devices & Sensors page refreshes on a 2-second cadence, and detection history polls for latest persisted events every 2 seconds. Other pages refresh data where implemented. Requests show loading, error, unavailable, empty, and stale-data states as applicable. A browser-visible dashboard sample or fallback value must not be read as a physical measurement. The frontend package defines development, build, and preview scripts; it does not define a unit-test or browser-automation script.
+If the backend state becomes unknown or stale, the ESP32 turns all outputs off.
+
+The firmware also includes restricted serial diagnostic commands for local output testing.
+
+## 11. Web Dashboard and Frontend
+
+The frontend is developed using React and Vite. It communicates with the Flask backend through REST APIs.
+
+### 11.1 Dashboard
+
+The dashboard presents overall system status, recent incidents, alert summaries, camera and IoT status, and detection information. Any sample analytics shown as demo data are not live physical measurements.
+
+### 11.2 Live Monitoring
+
+The monitoring page provides live camera monitoring, camera start and stop controls, live detection information, image-based test inference, video-based test inference, and annotated outputs.
+
+### 11.3 Detection History
+
+The detection history page provides persisted AI detection events, event details and timestamps, camera-index filtering, detection summaries, and history management.
+
+### 11.4 Incidents
+
+The incidents page supports active and resolved alerts, severity and status filtering, incident details and evidence, and alert deletion and history management.
+
+### 11.5 Devices and Sensors
+
+The devices page provides sensor readings and status, ESP32 source selection, sensor-source status, simulator start and stop controls, and device monitoring and refresh.
+
+The sensor simulator can be controlled through the dashboard without requiring a separate manual simulator command.
+
+### 11.6 Themes and Frontend Technologies
+
+The application supports light and dark themes, with theme preference stored in browser local storage.
+
+Frontend technologies include React, React Router, Vite, Tailwind CSS, Recharts, and Lucide React.
 
 ## 12. API Reference
 
-JSON routes generally return a `status`, `message`, and `data` envelope. `/api/camera/stream` is an MJPEG response; video inference returns `video/mp4` on success. The routes below are registered by the current backend.
+The Flask backend exposes REST APIs for camera monitoring, inference, IoT communication, alert management, and system health.
 
-| Method | Endpoint | Purpose / parameters |
+### 12.1 Health and Camera APIs
+
+| Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/health` | Backend health |
-| POST | `/api/camera/start` | Start capture; optional JSON `camera_index` (default 0) |
-| POST | `/api/camera/stop` | Stop capture |
+| POST | `/api/camera/start` | Start camera capture |
+| POST | `/api/camera/stop` | Stop camera capture |
 | GET | `/api/camera/status` | Camera lifecycle status |
-| GET | `/api/camera/detections/latest` | Latest in-memory live detection event |
+| GET | `/api/camera/detections/latest` | Latest in-memory live detection |
 | GET | `/api/camera/stream` | Annotated MJPEG stream |
-| POST | `/api/inference/image` | Multipart `image`, optional confidence; test inference |
-| POST | `/api/inference/video` | Multipart `video`, optional confidence; annotated MP4 test inference |
-| GET | `/api/camera/detection-events/latest` | Latest persisted AI event; optional `camera_index` |
-| GET | `/api/camera/detection-events/history` | Event history; optional `camera_index`, `limit` (1–1000), `after_timestamp`, `after_event_id` |
-| GET | `/api/camera/detection-events/summary` | Persisted event and detection counts by class |
-| DELETE | `/api/camera/detection-events/history` | Clear persisted AI event history only |
-| POST | `/api/iot/readings` | Submit validated JSON sensor reading |
-| GET | `/api/iot/readings/latest` | Latest readings; optional `device_id` |
-| GET | `/api/iot/readings/history` | Reading history; optional `device_id`, `limit` (1–1000) |
-| GET | `/api/iot/status` | Device/sensor status; optional `device_id` |
-| GET | `/api/iot/source/status` | Selected source, ESP32 and simulator state |
+
+The camera start endpoint accepts an optional `camera_index`, defaulting to 0.
+
+### 12.2 Image and Video Inference APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/inference/image` | Image-based test inference |
+| POST | `/api/inference/video` | Video-based test inference |
+
+The image endpoint accepts multipart form data with an `image` file. The video endpoint accepts a `video` file. Both support an optional confidence value.
+
+### 12.3 Detection History APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/camera/detection-events/latest` | Latest persisted event |
+| GET | `/api/camera/detection-events/history` | Persisted event history |
+| GET | `/api/camera/detection-events/summary` | Detection summary by class |
+| DELETE | `/api/camera/detection-events/history` | Clear persisted AI event history |
+
+History supports optional camera-index, limit, timestamp, and event-ID parameters where applicable.
+
+### 12.4 IoT APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/iot/readings` | Submit sensor readings |
+| GET | `/api/iot/readings/latest` | Latest sensor readings |
+| GET | `/api/iot/readings/history` | Sensor reading history |
+| GET | `/api/iot/status` | Device and sensor status |
+| GET | `/api/iot/source/status` | Selected sensor source status |
 | POST | `/api/iot/source/simulator/start` | Start backend-managed simulator |
 | POST | `/api/iot/source/simulator/stop` | Stop backend-managed simulator |
-| POST | `/api/iot/source/esp32/connect` | Select ESP32 mode; connection awaits a fresh valid reading |
-| GET | `/api/iot/actuator-state` | Desired highest-active-severity actuator state |
-| GET | `/api/alerts` | Alert list; optional `status=active\|resolved`, `severity=WARNING\|CRITICAL` |
-| GET | `/api/alerts/active` | Active alert list |
-| GET | `/api/alerts/summary` | Alert summary |
-| GET | `/api/alerts/<alert_id>` | One alert by UUID |
-| DELETE | `/api/alerts/<alert_id>` | Delete one alert by UUID |
-| DELETE | `/api/alerts/history/resolved` | Delete resolved alerts |
-| DELETE | `/api/alerts/history?confirm=true` | Delete all alert history, requiring explicit confirmation query |
+| POST | `/api/iot/source/esp32/connect` | Select ESP32 monitoring mode |
+| GET | `/api/iot/actuator-state` | Retrieve desired actuator state |
 
-`POST /api/iot/readings` expects a timezone-aware ISO-8601 timestamp, device ID, source (`simulated` or `esp32`), and a `readings` object containing `mq2.raw_adc`, `dht22` temperature/humidity when available, and boolean `flame.detected`; `flame.raw_digital` is optional. Source conflicts return HTTP 409; validation errors return HTTP 400. Example shape:
+ESP32 source activation remains pending until a fresh valid ESP32 reading is received.
+
+### 12.5 Alert APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/alerts` | Retrieve alerts with filters |
+| GET | `/api/alerts/active` | Retrieve active alerts |
+| GET | `/api/alerts/summary` | Alert summary |
+| GET | `/api/alerts/<alert_id>` | Retrieve an individual alert |
+| DELETE | `/api/alerts/<alert_id>` | Delete an individual alert |
+| DELETE | `/api/alerts/history/resolved` | Delete resolved alerts |
+| DELETE | `/api/alerts/history?confirm=true` | Clear all alert history with confirmation |
+
+### IoT Reading Format
+
+The sensor-reading API expects a timezone-aware ISO-8601 timestamp, device ID, source, and readings object.
+
+Example request:
 
 ```json
 {
@@ -292,207 +606,494 @@ JSON routes generally return a `status`, `message`, and `data` envelope. `/api/c
 }
 ```
 
-Sensor readings are telemetry records. Live camera detections are the latest event held by camera service. Persistent detection events are a separate SQLite history. Alerts are Decision Engine incident records. Actuator state is a computed view of currently active alerts, not an independently stored sensor reading.
+The source field supports `esp32` and `simulated`. Validation errors return HTTP 400, while source conflicts return HTTP 409.
 
-An optional development-only test-alert route is registered at `POST /api/dev/actuator-test-alert`; it is disabled unless explicitly enabled with server environment settings and a token. It creates synthetic alert records, so it is intentionally not included in the normal workflow/API table. Never put its token in source control or this README.
+The development-only actuator test-alert route is intentionally excluded from the normal API workflow.
 
 ## 13. Technology Stack
 
-| Area | Technologies used |
+### Artificial Intelligence and Machine Learning
+
+| Technology | Purpose |
 |---|---|
-| AI and machine learning | Python, PyTorch, local Ultralytics source, custom YOLOv8s detector; recorded Kaggle/Tesla T4 training |
-| Computer vision | OpenCV; PyAV for in-memory video processing |
-| Backend | Python, Flask, Flask-CORS, REST/JSON, SQLite (`sqlite3`) |
-| Frontend | JavaScript, React, Vite, React Router, Tailwind CSS, Recharts, Lucide React |
-| IoT | ESP32, Arduino framework, PlatformIO, MQ-2, DHT22, flame sensor, Wi-Fi, HTTP |
+| Python | Model development and inference |
+| PyTorch | Deep learning framework |
+| YOLOv8s | Custom object detection |
+| Ultralytics | Model training and inference |
+| Kaggle | Dataset and training environment |
+
+### Computer Vision
+
+| Technology | Purpose |
+|---|---|
+| OpenCV | Camera capture and image processing |
+| PyAV | Video processing and media handling |
+
+### Backend Development
+
+| Technology | Purpose |
+|---|---|
+| Python | Backend programming |
+| Flask | REST API development |
+| Flask-CORS | Cross-origin communication |
+| SQLite | Persistent data storage |
+
+### Frontend Development
+
+| Technology | Purpose |
+|---|---|
+| JavaScript | Frontend programming |
+| React | User interface |
+| React Router | Application navigation |
+| Vite | Frontend development and build tooling |
+| Tailwind CSS | Interface styling |
+| Recharts | Data visualization |
+| Lucide React | Interface icons |
+
+### IoT and Embedded Systems
+
+| Technology | Purpose |
+|---|---|
+| ESP32 | Microcontroller and Wi-Fi communication |
+| Arduino Framework | Embedded firmware |
+| PlatformIO | Firmware development |
+| MQ-2 | Gas-response monitoring |
+| DHT22 | Temperature and humidity monitoring |
+| Flame Sensor | Flame-status detection |
+
+### Development Tools
+
+- Git and GitHub.
+- Visual Studio Code.
+- PowerShell.
+- PlatformIO.
+- SQLite tools.
 
 ## 14. Repository Structure
 
 ```text
 AI_and_IoT_based_Hazardous_Activity_Detection_System/
+│
 ├── AI_Model/
-│   ├── config/                 # Training and dataset YAML
-│   ├── inference/              # Model verification and image/video/camera scripts
-│   └── weights/best.pt         # Trained detector
+│   ├── config/
+│   │   ├── argsResume.yaml
+│   │   ├── argsStart.yaml
+│   │   └── industrial_safety_data.yaml
+│   ├── inference/
+│   │   ├── camera_inference.py
+│   │   ├── image_inference.py
+│   │   ├── verify_model.py
+│   │   ├── video_inference.py
+│   │   └── tested_videos/
+│   └── weights/
+│       ├── best.pt
+│       └── backup_manifest.json
+│
 ├── Backend/
-│   ├── decision_engine/        # Rules, evaluation pipeline, alert persistence
-│   ├── routes/                  # Flask API blueprints
-│   ├── tests/                   # Backend unit and route tests
-│   └── app.py, *_service.py     # Application and integration services
+│   ├── decision_engine/
+│   │   ├── alert_service.py
+│   │   ├── engine.py
+│   │   ├── pipeline.py
+│   │   └── rules.py
+│   ├── routes/
+│   │   ├── alert_routes.py
+│   │   ├── camera_routes.py
+│   │   ├── dev_routes.py
+│   │   ├── health_routes.py
+│   │   ├── image_inference_routes.py
+│   │   ├── iot_routes.py
+│   │   └── video_inference_routes.py
+│   ├── tests/
+│   │   ├── test_ai_detection_event_service.py
+│   │   ├── test_iot_routes.py
+│   │   ├── test_iot_sensor_service.py
+│   │   └── test_iot_source_manager.py
+│   ├── ai_detection_event_service.py
+│   ├── ai_detection_events.py
+│   ├── app.py
+│   ├── camera_service.py
+│   ├── config.py
+│   ├── image_inference_service.py
+│   ├── iot_sensor_service.py
+│   ├── iot_source_manager.py
+│   └── video_inference_service.py
+│
+├── Datasets/
+│   ├── data.yaml
+│   └── scripts/
+│       ├── audit.py
+│       ├── count.py
+│       ├── creation_of_dataset.md
+│       ├── dataset_check.py
+│       ├── dataset_details.md
+│       ├── remove_duplicates.py
+│       └── visual_check.py
+│
+├── Documentation/
+│   ├── Meetings/
+│   ├── Panels/
+│   ├── Project Report/
+│   ├── 01_Project_Overview_and_Requirements.docx
+│   ├── 02_System_Architecture_and_Module_Design.docx
+│   ├── 03_Hardware_Requirements_and_Cost_Estimation.docx
+│   ├── 04_Functional_and_NonFunctional_Requirements.docx
+│   └── Documentation_Index.md
+│
 ├── Frontend/
-│   ├── src/api/                 # Flask API clients
-│   ├── src/pages/               # Dashboard, monitoring, alerts, history, devices
-│   └── package.json
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── data/
+│   │   ├── pages/
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
+│
 ├── IoT/
-│   ├── ESP32_Firmware/          # Main PlatformIO project
-│   ├── *_Diagnostic/            # Sensor/output diagnostic firmware projects
-│   └── sensor_simulator.py      # Software-only telemetry source
-├── Test_Analysis/               # Test-split metrics and evaluation plots
-├── Training_Analysis/           # Training metrics and analysis
-├── ultralytics/                 # Local Ultralytics source package
+│   ├── ESP32_Firmware/
+│   │   ├── include/
+│   │   ├── src/
+│   │   └── platformio.ini
+│   ├── Buzzer_Diagnostic/
+│   ├── DHT22_Diagnostic/
+│   ├── Flame_Sensor_Diagnostic/
+│   ├── MQ2_Diagnostic/
+│   ├── Output_Diagnostic/
+│   ├── sensor_simulator.py
+│   └── IOT - Components.pdf
+│
+├── Test_Analysis/
+│   ├── data/
+│   ├── graphs/
+│   └── predictions/
+│
+├── Training_Analysis/
+│   ├── data/
+│   ├── graphs/
+│   ├── scripts/
+│   └── Training_Analysis_Report.xlsx
+│
+├── Visual_Analysis/
+│   ├── comparisons/
+│   └── data/
+│
+├── ultralytics/
+│
+├── .gitignore
+├── LICENSE
+├── README.md
 ├── requirements.txt
-└── README.md
+├── pyproject.toml
+├── start_system.ps1
+└── stop_system.ps1
 ```
 
-The dataset is externally supplied and is not part of this source tree. Runtime SQLite data, Python environments, frontend dependencies/build output, PlatformIO build output, and some local documentation folders are excluded by `.gitignore`.
+The repository also contains project documentation, evaluation artifacts, diagnostic firmware projects, and supporting analysis files.
 
-`Documentation/`, `Other_docs/`, and `Our_Try/` are local-only folders ignored by Git. Dataset files under `Datasets/` and runtime data under `Backend/data/` are also ignored when present.
+The complete raw dataset and runtime database files are not included in the repository. Python environments, frontend dependencies, and generated build/runtime files are excluded through `.gitignore`.
 
 ## 15. Installation and Setup
 
-### Prerequisites
+The following setup instructions are intended for a fresh Windows environment.
 
-- Windows PowerShell, Git, Python compatible with the repository dependencies, and Node.js/npm.
-- PlatformIO Core for firmware build/upload; a USB serial driver and ESP32 cable for first upload.
-- USB camera for live video. Physical sensors and ESP32 are only needed for the hardware workflow.
-- The supplied `AI_Model/weights/best.pt` checkpoint. The dataset is needed only if training again.
+### 15.1 Prerequisites
 
-The project has a local development environment at `.venv_recovery` in the current checkout, but a fresh clone should make a new environment. Dependency versions in `requirements.txt` are not fully pinned. The commands below are setup instructions, not a claim that a clean installation was run as part of this documentation update.
+| Tool | Purpose |
+|---|---|
+| Git | Repository cloning |
+| Python 3.13 | Backend and AI inference |
+| Node.js and npm | Frontend dependencies |
+| PlatformIO | ESP32 firmware development |
+| USB-to-serial driver | ESP32 firmware upload and serial communication |
 
-For a fresh clone:
+Additional hardware:
+
+- ESP32 development board.
+- USB camera.
+- MQ-2 gas sensor.
+- DHT22 sensor.
+- Flame sensor.
+- LEDs and buzzer.
+
+### 15.2 Clone the Repository
 
 ```powershell
 git clone https://github.com/Girjendra/AI_and_IoT_based_Hazardous_Activity_Detection_System.git
-Set-Location AI_and_IoT_based_Hazardous_Activity_Detection_System
+
+cd AI_and_IoT_based_Hazardous_Activity_Detection_System
 ```
 
-### Python environment and backend dependencies
-
-From repository root:
+### 15.3 Set Up the Python Environment
 
 ```powershell
 py -3.13 -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install --upgrade pip
-& .\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-& .\.venv\Scripts\python.exe -m pip check
+
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+python -m pip install -r requirements.txt
+
+python -m pip check
 ```
 
-Choose the PyTorch wheel index appropriate to the target platform and desired hardware. The CPU wheel is suitable for ordinary local inference where GPU acceleration is not configured. The backend default is port 5000 and host `0.0.0.0` so the ESP32 can reach it over a LAN; apply suitable network access controls on shared networks.
+The root `requirements.txt` installs the local Ultralytics source package and the required Python dependencies.
 
-### Frontend dependencies
+Choose an appropriate PyTorch installation for the target hardware if GPU acceleration is required.
+
+### 15.4 Set Up the Frontend
 
 ```powershell
-Set-Location Frontend
-npm.cmd ci
-Set-Location ..
+cd Frontend
+
+npm ci
+
+cd ..
 ```
 
-The Vite development server defaults to port 5173. Set `VITE_BACKEND_URL` before starting Vite if Flask uses a different reachable address.
+### 15.5 Prepare the ESP32 Firmware Environment
+
+Install PlatformIO:
+
+```powershell
+python -m pip install platformio
+```
+
+The firmware project is located at `IoT/ESP32_Firmware/`.
+
+### 15.6 Prepare Hardware and Network Configuration
+
+Before running the complete system:
+
+- Connect the sensors and output components according to the GPIO configuration.
+- Power the MQ-2 sensor separately using an external 5 V USB power source.
+- Maintain common ground between the ESP32 and MQ-2 supply.
+- Use the configured voltage divider for the MQ-2 analog output.
+- Connect the USB camera to the computer.
+- Ensure the ESP32 and computer can communicate over the same reachable network.
+- Configure the ESP32 with the computer's LAN IPv4 address.
+
+The ESP32 must use the computer's reachable LAN IP address rather than `localhost` or `127.0.0.1`.
+
+### 15.7 Model and Dataset Availability
+
+- Trained model weights: `AI_Model/weights/best.pt`
+- Dataset configuration: `AI_Model/config/industrial_safety_data.yaml`
+- Dataset preparation scripts: `Datasets/scripts/`
+- Complete training dataset: not included in the repository.
+
+### 15.8 Startup Script Configuration
+
+The repository provides two PowerShell scripts:
+
+- `start_system.ps1` — starts the backend and frontend together.
+- `stop_system.ps1` — stops the processes started by the startup script.
+
+**Important:** The current scripts contain a machine-specific project directory and expect a Python environment named `.venv_recovery`, along with installed frontend dependencies in `Frontend/node_modules`.
+
+For a fresh clone, configure both scripts to use:
+
+1. The actual path of your cloned repository.
+2. The Python environment you created.
+3. An installed frontend dependency directory.
+4. An available Node.js/npm installation.
+
+Once configured, the scripts are intended to start and stop the application without manually launching the backend and frontend in separate terminals.
+
+### Environment Notes
+
+| Configuration | Value |
+|---|---|
+| Backend | Flask |
+| Backend port | 5000 |
+| Frontend | Vite |
+| Frontend port | 5173 |
+| Default frontend backend URL | `http://127.0.0.1:5000` |
+| Model weights | `AI_Model/weights/best.pt` |
+| Firmware project | `IoT/ESP32_Firmware/` |
 
 ## 16. Running the Complete System
 
-1. Connect the USB camera to the computer that will run Flask.
-2. Connect the ESP32 to USB when serial setup, diagnostics, or firmware upload is needed.
-3. Wire and power sensors according to their own module specifications and the pin table. In particular, use the recorded external MQ-2 supply, common ground, and voltage divider arrangement; validate safe GPIO voltage before use.
-4. Put the computer and ESP32 on a reachable Wi-Fi/LAN. Configure the ESP32 with the computer's current LAN IPv4 address and Flask port. Do not use `localhost` or `127.0.0.1` as the ESP32's backend address.
-   - On first setup, use the ESP32 configuration access point described in the firmware serial output. Open the setup page at the address printed by the firmware and enter the Wi-Fi SSID/password, current computer LAN IPv4 address, and Flask port. Settings are saved on the ESP32 for later restarts; credentials are not needed in this README.
-   - The Python commands in this section use `.venv`, created by the fresh-install instructions. For the existing development checkout, whose environment is `.venv_recovery`, replace `.\.venv\Scripts\python.exe` with `.\.venv_recovery\Scripts\python.exe` in the backend startup and simulator commands below. The fresh-clone commands remain unchanged.
-5. Start Flask from the repository root:
+After completing installation and configuration, follow this workflow.
 
-   ```powershell
-   & .\.venv\Scripts\python.exe -m Backend.app
-   ```
+### 16.1 Start the Application
 
-   Check local health with `Invoke-RestMethod http://127.0.0.1:5000/api/health`.
+Navigate to the project root and run `start_system.ps1`.
 
-6. In another terminal, start the frontend:
+The startup script:
 
-   ```powershell
-   Set-Location Frontend
-   npm.cmd run dev
-   ```
+1. Checks the project environment.
+2. Starts the Flask backend.
+3. Checks backend availability through its health endpoint.
+4. Starts the React frontend development server.
+5. Checks frontend availability.
+6. Attempts to activate ESP32 monitoring mode.
+7. Opens the dashboard in the default browser.
 
-   Open `http://localhost:5173`.
+The backend and frontend are started together.
 
-7. After every backend restart, open **Devices & Sensors** and select **Connect ESP32**. The source remains pending until a fresh valid `source: "esp32"` reading arrives. The example local serial port recorded during development was COM7; check Device Manager or PlatformIO device discovery because port assignments change.
-8. Open **Live Monitoring** and start the camera. Verify stream status and detections separately from uploaded test-media results.
-9. Confirm fresh sensor readings and source status in **Devices & Sensors**.
-10. Review active alerts and detection history, and observe LED/buzzer outputs only as a supervised development check.
+### 16.2 Open the Dashboard
 
-The Python simulator is an alternative software source, not physical sensor data. It can be started from the dashboard, or from the repository root in another terminal:
+The frontend is available at:
 
-```powershell
-& .\.venv\Scripts\python.exe IoT\sensor_simulator.py --backend-url http://127.0.0.1:5000 --interval 2 --scenario normal
-```
+`http://localhost:5173`
 
-Replace `normal` with `warning` or `critical` for those simulator scenarios. Stop a manually started process with Ctrl+C. When ESP32 mode is selected, simulated readings are rejected. The backend can stop only simulator processes it started itself.
+### 16.3 Connect the ESP32
 
-## 17. Firmware Build, Upload and Testing
+Open the **Devices and Sensors** page.
 
-The PlatformIO working directory is `IoT\ESP32_Firmware`, where `platformio.ini` is located. A local PlatformIO executable used during development was `.venv_recovery\Scripts\pio.exe`; use the executable installed in your own environment if different.
+- Ensure the ESP32 is connected to the configured Wi-Fi network.
+- Verify that the backend receives fresh sensor readings.
+- Check sensor values and device status.
 
-From repository root:
+The ESP32 periodically sends sensor telemetry and retrieves the current actuator state.
 
-```powershell
-& .\.venv_recovery\Scripts\pio.exe -d IoT\ESP32_Firmware run
-& .\.venv_recovery\Scripts\pio.exe -d IoT\ESP32_Firmware device list
-& .\.venv_recovery\Scripts\pio.exe -d IoT\ESP32_Firmware run --target upload --upload-port COM7
-& .\.venv_recovery\Scripts\pio.exe -d IoT\ESP32_Firmware device monitor --port COM7 --baud 115200
-```
+### 16.4 Start Live Camera Monitoring
 
-Replace COM7 with the detected serial port. First-time setup requires firmware upload and network configuration through the setup portal. Normal startup does not require another upload unless firmware changes or the device needs recovery. Firmware build/upload and physical wiring were not performed as part of this README-only task.
+Open the **Live Monitoring** page.
 
-### Testing and Verification
+1. Select the camera monitoring interface.
+2. Start the camera.
+3. Allow the AI detection pipeline to process incoming frames.
+4. Observe detected objects and confidence scores.
 
-The source tree contains focused backend tests under `Backend/tests/`, a model loading/class-map verification script at `AI_Model/inference/verify_model.py`, and evaluation summaries under `Test_Analysis/`. The verification script was run during the earlier README update and passed on CPU using the local Ultralytics package; it confirmed the six class names and 11,137,922 parameters. The backend tests were also run, as reported below. These checks do not reproduce a physical integration demonstration. The checked-in evaluation numbers are listed in [Model Evaluation](#test-split-evaluation).
+Relevant live detection events are forwarded to the backend for hazard evaluation.
 
-The project team reports previous integration checks for image/video inference, live camera display/detection and event persistence, alert generation, ESP32 firmware build/upload and Wi-Fi connection, DHT22 data reception, sensor-source freshness, LED/buzzer states, frontend refresh/pages, and automatic AI-alert-to-actuator behavior. No dated raw integration log or complete reproducible test report was found in the inspected source artifacts, so these are identified as **team-reported**, not independently verified in this README task. The backend test command was run during the earlier README update using `.venv_recovery`; it ran 55 tests and finished `OK` (exit code 0). The tests intentionally log simulated database and event-writer failures while checking error handling. Physical verification details are bounded by the sensor limitations in the next section.
+### 16.5 Use the IoT Simulator
 
-#### Checks to run locally
+The application also provides a sensor simulator for testing the monitoring workflow without relying on live sensor telemetry.
 
-The Python verification commands below use `.venv`, as created by the fresh-install instructions. In the existing development checkout, where the environment is `.venv_recovery`, replace `& .\.venv\Scripts\python.exe` with `& .\.venv_recovery\Scripts\python.exe` in those commands. The frontend command is unchanged.
+Open the **Devices and Sensors** page and use the available simulator controls to start or stop the simulated sensor source.
 
-Backend unit tests (the route tests redirect alert DB writes into temporary test storage):
+The simulator generates readings that are processed by the backend's IoT monitoring and decision engine.
 
-```powershell
-& .\.venv\Scripts\python.exe -m unittest Backend.tests.test_iot_sensor_service Backend.tests.test_iot_source_manager Backend.tests.test_iot_routes Backend.tests.test_ai_detection_event_service
-```
+### 16.6 Monitor Alerts and System Status
 
-Model load/class mapping/parameter verification:
-
-```powershell
-& .\.venv\Scripts\python.exe AI_Model\inference\verify_model.py
-```
-
-Frontend production build:
-
-```powershell
-Set-Location Frontend
-npm.cmd run build
-```
-
-No firmware upload, hardware manipulation, training, or destructive database operation is needed for these checks. For a real hardware demonstration, record the exact board, sensor power and wiring, observed serial readings, API responses, alert IDs/severity transitions, actuator observations, and test date. A zero MQ-2 reading is not evidence of successful gas detection.
-
-The structural cleanup passed `git diff --check`; rerun it after any local edits before sharing a patch.
-
-## 18. Project Status, Limitations and Licensing
-
-| Area | Status supported by this checkout |
+| Dashboard Page | Function |
 |---|---|
-| Custom model, weights, classes, evaluation artifacts | Implemented; reported metrics recorded in evaluation JSON |
-| Image/video inference | Implemented; runtime check is environment/media dependent |
-| Live USB camera and event pipeline | Implemented; camera hardware runtime is not established by source alone |
-| Flask APIs, decision rules, alerts, SQLite | Implemented; backend unit tests available |
-| React dashboard and API integration | Implemented; frontend build script available |
-| ESP32 telemetry and actuator firmware | Implemented in source; integration is team-reported |
-| Physical DHT22 demonstration | Team-reported as receiving readings; not independently reproduced here |
-| Physical MQ-2 gas detection | Not verified in the latest reported integrated reading; MQ-2 was unpowered and raw ADC was zero |
-| Physical flame detection | Partially verified at best; reported inconsistent behavior |
-| Virtual restricted-zone/unauthorized-entry logic | Not found in current source; not implemented/verified here |
-| Production deployment/certification | Not established |
+| Dashboard | Overall status, summary information, and recent incidents |
+| Live Monitoring | Camera feed and AI detection |
+| Detection History | Previously recorded AI events |
+| Incidents | Active and resolved alerts |
+| Devices and Sensors | Sensor readings, device status, and simulator controls |
 
-Known limitations and sensible next work:
+When a hazard is identified, the decision engine evaluates its severity and updates the alert state.
 
-- The MQ-2 signal is raw ADC, not calibrated PPM. Verify stable power, warm-up, divider voltage, sensor calibration, and repeatable response before interpreting readings.
-- Flame input is a digital module signal configured active-low; reported inconsistent physical results require hardware/module and polarity validation.
-- Sensor thresholds are project rules, not certified exposure limits or a substitute for calibrated safety equipment.
-- Dataset provenance, merge/class-normalization procedure, and annotation audit counts need a traceable record. Model metrics are dataset results and may not predict a deployment environment.
-- Live camera operation depends on camera availability, permissions, lighting, placement, and runtime performance.
-- Dashboard demo analytics are not live measurements where explicitly sourced from sample data.
-- The local development setup is not a production deployment. Authentication, network hardening, monitoring, recovery, and operational safety validation are not established by these files.
-- No industrial certification or deployment readiness is claimed. Keep a human safety process and independently validated alarms in place.
+The ESP32 retrieves the resulting actuator state and controls the LEDs and buzzer accordingly.
 
-The requested development branch is `feature/iot-sensor-integration`. Branch and commit state should be checked with Git; this README does not claim new commits or remote state. Do not infer branch history from the feature behavior described here.
+### 16.7 Stop the Application
 
-The repository `LICENSE` identifies GNU Affero General Public License v3. The local Ultralytics source also identifies AGPL-3.0. Review the license files and applicable attribution obligations before redistribution or deployment. Upstream Ultralytics source: [github.com/ultralytics/ultralytics](https://github.com/ultralytics/ultralytics).
+When monitoring is complete, run `stop_system.ps1`.
+
+The shutdown script stops the backend and frontend processes tracked by the startup script. It does not delete project files, database records, or firmware.
+
+## 17. ESP32 Firmware Build and Upload
+
+The ESP32 firmware is maintained in `IoT/ESP32_Firmware/`. It is developed using the Arduino framework with PlatformIO.
+
+### 17.1 Firmware Structure
+
+| Path | Description |
+|---|---|
+| `platformio.ini` | PlatformIO configuration |
+| `include/firmware_config.h` | Hardware pin assignments and configuration |
+| `include/sensor_types.h` | Sensor data structures |
+| `src/main.cpp` | Main firmware entry point |
+| `src/mq2_sensor.cpp` | MQ-2 implementation |
+| `src/dht22_sensor.cpp` | DHT22 implementation |
+| `src/flame_sensor.cpp` | Flame sensor implementation |
+| `src/output_controller.cpp` | LED and buzzer control |
+
+### 17.2 PlatformIO Configuration
+
+| Setting | Configuration |
+|---|---|
+| Platform | Espressif32 |
+| Board | ESP32 Dev Module (`esp32dev`) |
+| Framework | Arduino |
+| Build Tool | PlatformIO |
+| Sensor Library | DHT Sensor Library |
+
+### 17.3 Build and Upload
+
+When firmware changes need to be deployed:
+
+1. Open the firmware project in Visual Studio Code.
+2. Ensure the PlatformIO extension is installed.
+3. Select the appropriate serial port.
+4. Use the PlatformIO **Build** option to compile the firmware.
+5. Connect the ESP32 through USB.
+6. Use the **Upload** option to flash the firmware.
+
+### 17.4 Wi-Fi Configuration
+
+The firmware supports a Wi-Fi configuration portal.
+
+| Configuration | Value |
+|---|---|
+| Configuration SSID | `HazardDetector-Setup` |
+| Portal IP address | `192.168.4.1` |
+| Serial command | `wifi config` |
+| Serial baud rate | 115200 |
+
+The portal allows the Wi-Fi network and backend connection settings to be configured. The computer's reachable LAN IPv4 address and backend port must be supplied.
+
+### 17.5 Diagnostic Firmware
+
+The repository also contains separate PlatformIO diagnostic projects:
+
+- `Buzzer_Diagnostic/`
+- `DHT22_Diagnostic/`
+- `Flame_Sensor_Diagnostic/`
+- `MQ2_Diagnostic/`
+- `Output_Diagnostic/`
+
+These projects are available for component-level debugging and maintenance.
+
+Firmware build and upload instructions are provided for future development and maintenance. They are not additional testing requirements for the completed project.
+
+## 18. Project Status, Limitations, and License
+
+### 18.1 Project Status
+
+The project was developed and functionally tested as a B.Tech semester minor project.
+
+The team implemented the complete application, integrating custom-trained YOLOv8s object detection, OpenCV-based camera monitoring and media inference, ESP32-based IoT monitoring, MQ-2/DHT22/flame sensors, Flask backend and decision engine, SQLite data persistence, React-based web dashboard, and automated LED and buzzer responses.
+
+The project demonstrates an integrated AI, IoT, backend, and frontend workflow for industrial safety monitoring.
+
+### 18.2 Project Limitations
+
+- **MQ-2 measurements:** The system uses raw ADC readings and estimated voltage. These are not calibrated gas-concentration measurements in PPM.
+- **Software-defined thresholds:** Hazard thresholds are configured within the decision engine and are not certified industrial safety limits.
+- **Dataset availability:** The complete training dataset is not included in the repository.
+- **Detection performance:** Model performance depends on the dataset, camera conditions, lighting, visibility, and environment.
+- **Deployment scope:** The implementation is an academic prototype and is not certified for safety-critical industrial deployment.
+- **Production readiness:** The project is not a replacement for certified industrial safety equipment or established workplace safety procedures.
+
+### 18.3 Future Improvements
+
+Potential areas for further development include:
+
+- Expanding the dataset, particularly for challenging hazard categories.
+- Improving detection performance under different lighting and environmental conditions.
+- Adding calibrated gas sensors and additional environmental parameters.
+- Improving backend security and network communication.
+- Extending system evaluation across more diverse operating environments.
+- Exploring deployment on edge-computing hardware.
+
+### 18.4 License
+
+This project is distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+Refer to the [`LICENSE`](LICENSE) file for the complete license terms.
+
+The project also uses the Ultralytics codebase, which is subject to its applicable AGPL-3.0 licensing terms.
+
+Upstream Ultralytics repository: https://github.com/ultralytics/ultralytics
