@@ -1,16 +1,26 @@
 # Python virtual environment
-.venv/
-venv/
+.venv_recovery/
 
 # Python cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Jupyter
 .ipynb_checkpoints/
 
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
 # Dataset files - keep locally, do not push
-Datasets/
+Datasets/test/
+Datasets/train/
+Datasets/valid/
+Datasets/visual_check/
 
 # Generated static-image inference outputs
 AI_Model/inference/outputs/
@@ -18,22 +28,31 @@ AI_Model/inference/outputs/
 # Local video inference test inputs
 AI_Model/inference/test_videos/
 
+# Generated annotated video results (keep other test assets)
+AI_Model/inference/tested_videos/annotated-video*.mp4
+
 # IDE
 .vscode/
+.idea/
 
 # Logs
 *.log
+
+# Local SQLite runtime data
+Backend/data/*.db
+Backend/data/*.db-*
 
 # OS files
 .DS_Store
 Thumbs.db
 
-# Documentation and other files
-Documentation/
-Other_docs/
-Our_Try/
-
 # Frontend generated files
 Frontend/node_modules/
 Frontend/dist/
 Frontend/.vite/
+
+# PlatformIO generated firmware build files
+IoT/ESP32_Firmware/.pio/
+
+# Local video testing file
+/Visual_Analysis/video test.mp4

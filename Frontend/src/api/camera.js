@@ -51,7 +51,9 @@ async function cameraRequest(path, options = {}) {
   }
 
   if (!response.ok || payload?.status !== 'success') {
-    throw new Error(payload?.message || `Camera request failed with HTTP ${response.status}`)
+    const error = new Error(payload?.message || `Camera request failed with HTTP ${response.status}`)
+    error.status = response.status
+    throw error
   }
 
   return payload
@@ -61,9 +63,70 @@ export function fetchCameraStatus({ signal } = {}) {
   return cameraRequest('/api/camera/status', { signal, timeout: 5000 })
 }
 
+export function fetchLatestCameraDetections({ signal } = {}) {
+  return cameraRequest('/api/camera/detections/latest', { signal, timeout: 5000 })
+}
+
+function detectionEventQuery({ cameraIndex, limit, afterTimestamp, afterEventId } = {}) {
+  const params = new URLSearchParams()
+  if (cameraIndex !== undefined && cameraIndex !== null && cameraIndex !== 'all') {
+    params.set('camera_index', cameraIndex)
+  }
+  if (limit !== undefined && limit !== null) {
+    params.set('limit', limit)
+  }
+  if (afterTimestamp !== undefined && afterTimestamp !== null) {
+    params.set('after_timestamp', afterTimestamp)
+  }
+  if (afterEventId !== undefined && afterEventId !== null) {
+    params.set('after_event_id', afterEventId)
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export function fetchDetectionEventHistory({
+  cameraIndex,
+  limit = 100,
+  afterTimestamp,
+  afterEventId,
+  signal,
+} = {}) {
+  return cameraRequest(
+    `/api/camera/detection-events/history${detectionEventQuery({ cameraIndex, limit, afterTimestamp, afterEventId })}`,
+    { signal, timeout: 10000 },
+  )
+}
+
+export async function fetchLatestPersistedDetectionEvent({ cameraIndex, signal } = {}) {
+  try {
+    return await cameraRequest(
+      `/api/camera/detection-events/latest${detectionEventQuery({ cameraIndex })}`,
+      { signal, timeout: 5000 },
+    )
+  } catch (error) {
+    if (error.status === 404) {
+      return { status: 'success', data: null }
+    }
+    throw error
+  }
+}
+
+export function fetchPersistedDetectionSummary({ signal } = {}) {
+  return cameraRequest('/api/camera/detection-events/summary', { signal, timeout: 10000 })
+}
+
+export function clearPersistedDetectionHistory() {
+  return cameraRequest('/api/camera/detection-events/history', {
+    method: 'DELETE',
+    timeout: 10000,
+  })
+}
+
 export function startCamera(cameraIndex) {
   return cameraRequest('/api/camera/start', {
     method: 'POST',
+    timeout: 45000,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ camera_index: cameraIndex }),
   })

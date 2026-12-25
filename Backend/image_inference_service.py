@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from AI_Model.inference.image_inference import ImageInference
+from .ai_detection_events import new_event_id
 
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -68,6 +69,18 @@ class ImageInferenceService:
             for detection in payload["detections"]
         ]
         return {
+            "event": {
+                "event_id": new_event_id(),
+                "event_type": "ai_detection",
+                "source": "image_test",
+                "source_id": original_filename,
+                "timestamp": payload["timestamp"].replace("+00:00", "Z"),
+                "device": payload["device"],
+                "image_width": payload["image_width"],
+                "image_height": payload["image_height"],
+                "inference_duration_ms": payload["inference_time_ms"],
+                "detections": detections,
+            },
             "filename": original_filename,
             "image_width": payload["image_width"],
             "image_height": payload["image_height"],

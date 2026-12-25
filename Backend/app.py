@@ -1,4 +1,5 @@
 import io
+import atexit
 
 from flask import Flask, Request
 from flask_cors import CORS
@@ -12,6 +13,7 @@ from .config import (
 )
 from .routes import register_routes
 from .routes.camera_routes import camera_service
+from .iot_source_manager import iot_source_manager
 
 
 class InMemoryVideoRequest(Request):
@@ -42,10 +44,15 @@ def create_app():
 
 
 app = create_app()
+atexit.register(iot_source_manager.shutdown)
+atexit.register(camera_service.shutdown)
 
 
 if __name__ == "__main__":
     try:
         app.run(host=BACKEND_HOST, port=BACKEND_PORT, debug=False)
     finally:
-        camera_service.shutdown()
+        try:
+            iot_source_manager.shutdown()
+        finally:
+            camera_service.shutdown()

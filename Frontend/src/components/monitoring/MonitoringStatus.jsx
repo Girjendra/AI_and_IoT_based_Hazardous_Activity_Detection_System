@@ -1,6 +1,6 @@
 import { Activity, Gauge, Radio } from 'lucide-react'
 
-function MonitoringStatus({ cameraIndex, cameraStatus, backendConnection }) {
+function MonitoringStatus({ cameraIndex, cameraStatus, backendConnection, lastUpdatedAt }) {
   const backendUnavailable = backendConnection === 'disconnected'
   const statusText = backendUnavailable
     ? 'Backend unavailable'
@@ -12,6 +12,9 @@ function MonitoringStatus({ cameraIndex, cameraStatus, backendConnection }) {
   const resolution = cameraStatus.resolution
     ? `${cameraStatus.resolution.width} × ${cameraStatus.resolution.height}`
     : '—'
+  const updatedAtText = lastUpdatedAt
+    ? new Date(lastUpdatedAt).toLocaleString()
+    : 'No successful status update yet'
 
   return (
     <section className="monitoring-panel monitoring-status-panel">
@@ -46,8 +49,8 @@ function MonitoringStatus({ cameraIndex, cameraStatus, backendConnection }) {
       </div>
       <p className="monitoring-disclaimer">
         {backendUnavailable
-          ? 'Camera status is temporarily unavailable. Showing the last known camera values.'
-          : 'Status values are reported by the Flask camera service.'}
+          ? `Camera status is temporarily unavailable. Showing the last known camera values from ${updatedAtText}.`
+          : `Status values are reported by Flask. Last successful update: ${updatedAtText}.`}
       </p>
     </section>
   )

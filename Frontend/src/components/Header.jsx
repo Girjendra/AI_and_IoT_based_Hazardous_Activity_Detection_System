@@ -11,9 +11,13 @@ const pageDetails = {
     title: 'Live Monitoring',
     subtitle: 'Prepare your workspace for real-time safety observation.',
   },
+  '/detection-history': {
+    title: 'AI Detection History',
+    subtitle: 'Review persistent detections from the live camera service.',
+  },
   '/incidents': {
     title: 'Alerts & Incidents',
-    subtitle: 'Review and manage safety events as they are detected.',
+    subtitle: 'Review backend safety events and incident history.',
   },
   '/devices': {
     title: 'Devices & Sensors',

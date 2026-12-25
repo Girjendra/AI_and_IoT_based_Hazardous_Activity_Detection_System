@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   Boxes,
+  History,
   LayoutDashboard,
   ShieldCheck,
 } from 'lucide-react'
@@ -10,6 +11,7 @@ import { NavLink } from 'react-router-dom'
 const navigationItems = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard },
   { label: 'Live Monitoring', to: '/monitoring', icon: Activity },
+  { label: 'AI Detection History', to: '/detection-history', icon: History },
   { label: 'Alerts & Incidents', to: '/incidents', icon: AlertTriangle },
   { label: 'Devices & Sensors', to: '/devices', icon: Boxes },
 ]

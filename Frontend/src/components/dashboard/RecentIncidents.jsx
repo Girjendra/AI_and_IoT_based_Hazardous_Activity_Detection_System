@@ -1,20 +1,28 @@
 import { ArrowUpRight, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-function RecentIncidents({ incidents }) {
+function RecentIncidents({ incidents, loading = false, error = '' }) {
   return (
     <section className="dashboard-panel incidents-panel">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">Demo data · not live</p>
-          <h2>Recent incidents</h2>
+          <p className="eyebrow">Grouped backend alert records · occurrences are aggregated</p>
+          <h2>Recent alert records</h2>
         </div>
         <Link className="view-all-link" to="/incidents">
           View all <ArrowUpRight size={15} />
         </Link>
       </div>
       <div className="incidents-list">
-        {incidents.map((incident) => (
+        {loading ? (
+          <div className="alert-state">Loading alert records…</div>
+        ) : error ? (
+          <div className="alert-state alert-state-error" role="alert">
+            Unable to load alert records: {error}
+          </div>
+        ) : incidents.length === 0 ? (
+          <div className="alert-state">No alert records are available.</div>
+        ) : incidents.map((incident) => (
           <div className="incident-row" key={incident.id}>
             <div className="incident-icon"><ClipboardList size={16} /></div>
             <div className="incident-main">
