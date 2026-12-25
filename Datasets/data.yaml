@@ -1,0 +1,14 @@
+path: .
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 6
+
+names:
+  0: Person
+  1: No Helmet
+  2: No Vest
+  3: Fire
+  4: Smoke
+  5: Worker Fall
